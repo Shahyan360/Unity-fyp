@@ -197,6 +197,7 @@ public sealed class ConversationImagePanel : MonoBehaviour
     }
     private void LateUpdate()
     {
+        if(canvas!=null)canvas.gameObject.SetActive(!LumenFrontPage.IsOpen);
         if(panel==null||!panel.activeSelf||expanded||Time.unscaledTime<nextDockCheck)return;
         nextDockCheck=Time.unscaledTime+.5f;DockBesideSpeaker();
     }

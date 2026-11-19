@@ -17,6 +17,6 @@ public static class LumenOfflineGuide
                 return shown?"Local exhibit displayed: "+ClassroomLearningExhibit.ActiveModel+". "+ClassroomLearningExhibit.ActiveDescription:"That model is not in the local collection. Try a heart, DNA, Solar System, water cycle, or plant cell.";
             }
         }
-        return "Offline exhibit help: "+WorldStateContext.Snapshot()+". You can walk, inspect labelled exhibits and use the portals. Connect the assistant in Visit settings for conversation. No conversational reply has been generated.";
+        return "Offline exhibit help: "+WorldStateContext.Snapshot()+". You can walk, inspect labelled exhibits and use the portals. Connect the assistant in Settings for conversation. No conversational reply has been generated.";
     }
 }

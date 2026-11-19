@@ -33,6 +33,7 @@ def register_neural_voice(app):
     lock = threading.Lock()
     # Allow a new turn while a cancelled client's cloud request finishes.
     cloud_slots = threading.BoundedSemaphore(2)
+    local_slots = threading.BoundedSemaphore(2)
     state = {"process": None, "reader": None, "ready": False}
     completed = queue.Queue(maxsize=4)
 
@@ -112,9 +113,17 @@ def register_neural_voice(app):
                 return jsonify(error="Gemini speech is unavailable. The local answer is still available."), 503
             finally:
                 cloud_slots.release()
-        if not state["ready"] or not lock.acquire(blocking=False):
+        if not state["ready"] or not local_slots.acquire(blocking=False):
             return jsonify(error="Neural voice is warming or busy."), 503
+        acquired = False
         try:
+            # A cancelled turn may still be finishing in Piper. Let its one
+            # replacement wait briefly instead of changing character voices.
+            acquired = lock.acquire(timeout=5)
+            if not acquired:
+                return jsonify(error="Neural voice is busy. Please try again."), 503
+            if not state["ready"] or state["process"] is None or state["process"].poll() is not None:
+                return jsonify(error="Neural voice is restarting. Please try again."), 503
             return Response(synthesize(text, str(payload.get("speaker", "p226"))), mimetype="audio/wav",
                             headers={"X-Lumen-Speech-Engine": "piper"})
         except (OSError, queue.Empty, subprocess.SubprocessError):
@@ -122,7 +131,9 @@ def register_neural_voice(app):
             threading.Thread(target=warm, daemon=True).start()
             return jsonify(error="Neural voice restarting."), 503
         finally:
-            lock.release()
+            if acquired:
+                lock.release()
+            local_slots.release()
 
     atexit.register(stop)
     if not app.config.get("TESTING") and app.config.get("CONVERSATION_PROVIDER") != "hybrid":

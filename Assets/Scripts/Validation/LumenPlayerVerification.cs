@@ -94,6 +94,9 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return new WaitForSecondsRealtime(4);
         Check(SceneManager.GetActiveScene().name == "HomeScene", "Startup opens HomeScene");
         Check(GameObject.Find("EXIT APPLICATION") == null, "Opening menu has no application-exit action");
+        yield return CheckLocalMode();
+        Check(GameObject.Find("PICTURE")==null && GameObject.Find("Toggle microphone")==null,
+            "Opening page excludes in-world controls from keyboard navigation");
         yield return Capture("01-opening");
         var front = FindAnyObjectByType<LumenFrontPage>();
         if (front != null)
@@ -103,12 +106,12 @@ public sealed class LumenPlayerVerification : MonoBehaviour
                 "The destination chooser includes the museum");
             yield return Capture("01b-destinations", .35f);
             front.ShowMenu();
-            GameObject.Find("WORLD MAP")?.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            GameObject.Find("Navigate Atlas")?.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             Check(GameObject.Find("World atlas") != null && GameObject.Find("Illustrated regions") != null,
                 "The atlas remains accessible from the opening page");
             yield return Capture("01c-atlas", .35f);
             front.ShowMenu();
-            GameObject.Find("SETTINGS")?.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            GameObject.Find("Navigate Settings")?.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             Check(GameObject.Find("VisitSettings") != null, "Opening settings still uses the shared visit preferences");
             front.ShowMenu();
         }
@@ -122,6 +125,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         SetView(new Vector3(0,1.8f,-28), Quaternion.identity);
         yield return Capture("02-rome-streets");
         yield return Capture("02b-rome-world",.5f,true);
+        yield return CheckLocalReply("ancient_rome", "How did aqueducts carry water without pumps?");
         Check(FindObjectsByType<RomanArenaPerformance>().Length == 1, "Arena performance installed");
         Check(GameObject.Find("Cassius") != null && GameObject.Find("Titus") != null, "Both arena performers spawned");
         Check(FindObjectsByType<MeshRenderer>().Any(r => r.name == "Seated Roman audience"), "Baked seated audience renders");
@@ -132,6 +136,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
 
         ScenarioTransitionService.LoadScenario("museum");
         yield return WaitScene("Classroom","museum");
+        yield return CheckLocalReply("museum", "Are the museum objects physical originals?");
         yield return Capture("05-museum-arrival");
         yield return Capture("05b-museum-world",.5f,true);
         Check(GameObject.Find("Natural history wing") != null && GameObject.Find("Historical collections") != null && GameObject.Find("Painting gallery") != null, "Three connected museum wings exist");
@@ -192,7 +197,8 @@ public sealed class LumenPlayerVerification : MonoBehaviour
                     speech.SpeakAs("Peter baked a blueberry muffin. Mum packed a paper bag. Come and explore with me.",guide.VoiceName,guide.DisplayName,actor,guide.SpeechRate,guide.VoicePitch);
                     float timeout=Time.realtimeSinceStartup+32;
                     while(!speech.IsSpeaking&&Time.realtimeSinceStartup<timeout)yield return null;
-                    Check(speech.IsSpeaking,label+" local speech starts without a backend request ("+speech.PlaybackStage+")");
+                    Check(speech.IsSpeaking,label+" local speech starts ("+speech.PlaybackStage+")");
+                    Check(speech.LastSpeechEngine=="piper",label+" uses the configured local Piper voice");
                     SetView(new Vector3(84,1.50f,59.85f),Quaternion.Euler(0,0,0));
                     yield return Capture("09-speaking-"+label);
                     Check(report.views[report.views.Count-1].maximumJaw>1,label+" mouth animates with actual audio");
@@ -211,17 +217,59 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return Capture("10b-cafe-world",.5f,true);
         Check(FindAnyObjectByType<CafeOrderExperience>() != null, "Cafe order experience installed");
         Check(FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName == "Maya", "Cafe default guide is Maya");
+        yield return CheckLocalReply("cafe", "How do I order a coffee politely?");
         yield return CheckTalkPrompt();
         ScenarioTransitionService.LoadScenario("classroom");
         yield return WaitScene("Classroom","classroom");
         Check(ClassroomLearningExhibit.ShowModel("Solar System"), "Science Solar System exhibit opens");
         yield return Capture("11-science");
         yield return Capture("11b-science-world",.5f,true);
+        yield return CheckLocalReply("classroom", "Why does the Moon have phases?");
         yield return CheckClassroomCatalog();
         ScenarioTransitionService.LoadHome();
         yield return WaitScene("HomeScene");
         yield return Capture("12-return-home");
         Finish();
+    }
+
+    [Serializable] private sealed class LocalMode { public string provider, answer_engine, voice_engine; public bool cloud_answers; }
+    private IEnumerator CheckLocalMode()
+    {
+        var client = FindAnyObjectByType<AIClient>();
+        using (var request = UnityEngine.Networking.UnityWebRequest.Get(client.BackendUrl + "/conversation/config"))
+        {
+            request.timeout = 5;
+            yield return request.SendWebRequest();
+            var mode = JsonUtility.FromJson<LocalMode>(request.downloadHandler.text);
+            Check(mode != null && mode.provider == "local" && mode.answer_engine == "ollama" && !mode.cloud_answers,
+                "Acceptance uses local Ollama with local speech and cloud answers disabled");
+        }
+        yield return CheckLocalReply("general_assistant", "What should I do here?");
+    }
+
+    private IEnumerator CheckLocalReply(string world, string question)
+    {
+        var client = FindAnyObjectByType<AIClient>();
+        ChatResponse reply = null;
+        string failure = "";
+        float started = Time.realtimeSinceStartup;
+        yield return client.SendChatMessage(question, world, "", "", result => reply = result, error => failure = error);
+        float elapsed = Time.realtimeSinceStartup - started;
+        Check(reply != null && !string.IsNullOrWhiteSpace(reply.response) && failure == ""
+            && reply.response_source != "gemini-live" && reply.next_scenario == "" && elapsed < 8f,
+            world + " local answer within 8 seconds (" + elapsed.ToString("F2") + "s): " + (reply?.response ?? failure));
+        if (reply == null) yield break;
+        var speech = FindAnyObjectByType<SpeechOutputController>();
+        var identity = FindAnyObjectByType<ScenarioCharacterIdentity>();
+        speech.SpeakAs(reply.response, identity.VoiceName, identity.DisplayName, identity.GetComponent<AgentAnimator>());
+        float until = Time.realtimeSinceStartup + 15;
+        while (!speech.IsSpeaking && Time.realtimeSinceStartup < until) yield return null;
+        Check(speech.IsSpeaking && (speech.LastSpeechEngine == "piper" || speech.LastSpeechEngine == "windows"),
+            world + " answer plays through a local voice: " + speech.LastSpeechEngine);
+        yield return new WaitForSecondsRealtime(.35f);
+        speech.CancelSpeech();
+        yield return null;
+        Check(!speech.IsSpeaking && !speech.IsSpeechPending, world + " speech cancellation clears playback");
     }
 
     private IEnumerator CheckTalkPrompt()
@@ -395,7 +443,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return new WaitForEndOfFrame();yield return null;
         File.WriteAllText(Path.Combine(output,"journey.json"),JsonUtility.ToJson(report,true));
     }
-    private static Texture2D CaptureOffscreen(Camera camera)
+    public static Texture2D CaptureOffscreen(Camera camera)
     {
         var overlays = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude)
             .Where(canvas => canvas.enabled && canvas.isRootCanvas && canvas.renderMode == RenderMode.ScreenSpaceOverlay)

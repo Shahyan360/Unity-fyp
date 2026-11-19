@@ -1,5 +1,7 @@
 import json
 import re
+import pytest
+import threading
 from app import create_app, detect_requested_scenario
 
 
@@ -115,3 +117,116 @@ def test_twenty_minute_study_plan_respects_total(monkeypatch):
     }).data)["result"]
     assert result["response_source"] == "local-plan"
     assert [int(number) for number in re.findall(r"\d+", result["response"])] == [14, 3, 3]
+
+
+@pytest.mark.parametrize("scenario,query,expected", [
+    ("classroom", "Does Earth's shadow cause the phases of the Moon?", "illuminated half"),
+    ("classroom", "How does gravity keep the planets in orbit?", "sideways motion"),
+    ("classroom", "What is the difference between mass and weight?", "newtons"),
+    ("classroom", "Compare plant cells and animal cells.", "chloroplasts"),
+    ("classroom", "Explain the Pythagorean theorem using a 3-4-5 triangle.", "25"),
+    ("ancient_rome", "When did the Colosseum open?", "AD 80"),
+    ("ancient_rome", "Are these fighters real people from ancient Rome?", "fictional digital characters"),
+    ("cafe", "I do not drink coffee. What else can I order?", "Karak chai"),
+    ("classroom", "Who was the first person ever to count the stars?", "No reliable surviving record"),
+    ("ancient_rome", "How did Roman citizens buy food?", "coins"),
+    ("museum", "What should I notice in a painting?", "light and color"),
+])
+def test_detailed_questions_use_grounding_without_replacing_exhibits(monkeypatch, scenario, query, expected):
+    wrong = "This is a deliberately incorrect claim."
+    class Upstream:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def raise_for_status(self): pass
+        def iter_lines(self, chunk_size):
+            yield json.dumps({"message": {"content": wrong}}).encode()
+            yield b'{"done":true}'
+    calls = []
+    def post(url, **kwargs):
+        calls.append(url)
+        return Upstream()
+    monkeypatch.setattr("app.requests.post", post)
+    packets = [json.loads(line) for line in create_app({"TESTING": True}).test_client().post(
+        "/chat/stream", json={"query": query, "scenario": scenario}).data.splitlines()]
+    result = packets[-1]["result"]
+    assert calls and all(url.endswith("/api/chat") for url in calls)
+    assert result["response_source"] == "local-reference"
+    assert expected in result["response"]
+    assert result.get("next_scenario", "") == ""
+    assert result["action"] != "show_model"
+    assert all(wrong not in json.dumps(packet) for packet in packets)
+
+
+def test_unavailable_model_has_no_false_display_action(monkeypatch):
+    def forbidden(*args, **kwargs): raise AssertionError("Unknown models need no inference")
+    monkeypatch.setattr("app.requests.post", forbidden)
+    result = json.loads(create_app({"TESTING": True}).test_client().post("/chat/stream", json={
+        "query": "Show me an Eiffel Tower model", "scenario": "classroom"}).data)["result"]
+    assert "not in this collection" in result["response"]
+    assert result["action"] == "explain"
+    assert not result.get("navigation_target")
+
+
+def test_practice_request_explains_the_actual_controls(monkeypatch):
+    def forbidden(*args, **kwargs): raise AssertionError("Practice controls are authored locally")
+    monkeypatch.setattr("app.requests.post", forbidden)
+    result = json.loads(create_app({"TESTING": True}).test_client().post("/chat/stream", json={
+        "query": "Help me practice an interview.", "scenario": "cafe"}).data)["result"]
+    assert "Optional practice" in result["response"] and "Interview" in result["response"]
+    assert "cannot" not in result["response"]
+    assert result["response_source"] == "local-guidance"
+
+
+def test_exhibit_question_in_another_world_omits_unrelated_closing_comment(monkeypatch):
+    fact = "An atom has a nucleus surrounded by electrons."
+    unrelated = "I cannot share personal memories of this cafe."
+    drained = []
+    class Upstream:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def raise_for_status(self): pass
+        def iter_lines(self, chunk_size):
+            for sentence in (fact, " " + unrelated):
+                yield json.dumps({"message": {"content": sentence}}).encode()
+            drained.append(True)
+            yield b'{"done":true}'
+    monkeypatch.setattr("app.requests.post", lambda *args, **kwargs: Upstream())
+    packets = [json.loads(line) for line in create_app({"TESTING": True}).test_client().post(
+        "/chat/stream", json={"query": "Stay here and explain what an atom is.", "scenario": "cafe"}).data.splitlines()]
+    assert packets[-1]["result"]["response"] == fact
+    assert not packets[-1]["result"].get("next_scenario")
+    assert all(unrelated not in json.dumps(packet) for packet in packets)
+    assert drained == [True], "Finish the model stream so Ollama releases its inference slot"
+
+
+@pytest.mark.parametrize("topic,claim", [
+    ("cell_comparison", "Plant cells have cell walls and chloroplasts while lacking the nucleus found in animal cells."),
+    ("cell_comparison", "Plant cells differ from animal cells because they possess cell walls, chloroplasts, and large central vacuoles while lacking the latter features."),
+    ("pythagoras_example", "The 3-4-5 triangle works because $3^2 + 4^2 = 25 = 5^2$."),
+    ("antikythera_function", "The Antikythera calculator may predict the Sun and Moon but its function is not definitively known."),
+])
+def test_misleading_qualifiers_and_unspoken_math_are_rejected(topic, claim):
+    from app import supports_guide_reference
+    assert not supports_guide_reference(topic, claim)
+
+
+def test_cancelled_client_does_not_abort_the_model_worker(monkeypatch):
+    from app import local_model_packets
+    release = threading.Event()
+    drained = threading.Event()
+    class Upstream:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def raise_for_status(self): pass
+        def iter_lines(self, chunk_size):
+            yield b'{"message":{"content":"Hello"}}'
+            assert release.wait(2)
+            yield b'{"message":{"content":" there."}}'
+            drained.set()
+            yield b'{"done":true}'
+    monkeypatch.setattr("app.requests.post", lambda *args, **kwargs: Upstream())
+    stream = local_model_packets("http://127.0.0.1/api/chat", {})
+    assert next(stream)["message"]["content"] == "Hello"
+    stream.close()
+    release.set()
+    assert drained.wait(2), "Interrupted clients must leave the model able to serve the next turn"

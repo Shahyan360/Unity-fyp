@@ -17,16 +17,17 @@ public sealed class LumenFrontPage : MonoBehaviour
     private readonly string[] titles = { "CAFÉ", "CLASSROOM", "ANCIENT ROME", "MUSEUM" };
     private readonly string[] roles = { "SOCIAL COACH", "VIRTUAL TUTOR", "HISTORICAL GUIDE", "GALLERY GUIDE" };
     private readonly string[] descriptions = {
-        "A welcoming space for relaxed conversation, social practice and everyday confidence.",
-        "Explore science and academic ideas with a virtual tutor, interactive objects and clear explanations.",
-        "Walk through Ancient Rome with a virtual guide and discover the stories behind its landmarks.",
-        "Explore art, archaeology and natural history with a guide." };
+        "Practise everyday conversation.",
+        "Explore science with interactive models.",
+        "Discover Roman life and architecture.",
+        "Explore art and natural history." };
     private readonly Color[] accents = { new Color(.45f,.78f,.60f), new Color(.46f,.72f,.90f), new Color(.95f,.66f,.39f), new Color(.78f,.66f,.95f) };
     private readonly Texture2D[] previews = new Texture2D[4];
     private readonly List<Button> markers = new List<Button>();
     private Canvas canvas, legacy;
     private CanvasGroup legacyGroup;
-    private GameObject menu, map, chooser, about, settings, reopen, presentationLights;
+    private GameObject menu, map, chooser, about, settings, help, navigation, footer, reopen, presentationLights;
+    private readonly List<(Button button, GameObject page)> tabs = new();
     private TMP_Text destinationTitle, destinationDescription, previewCaption;
     private RawImage preview;
     private Image previewFrame;
@@ -90,22 +91,38 @@ public sealed class LumenFrontPage : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1440, 900);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        menu = Panel(root.transform, "Main menu", new Vector2(.025f,.09f), new Vector2(.455f,.91f), new Color(.025f,.052f,.075f,.96f));
-        Label(menu.transform, "Lumen", new Vector2(.08f,.85f), new Vector2(.94f,.94f), 32);
-        Label(menu.transform, "GUIDED LEARNING  /  FOUR INTERACTIVE WORLDS", new Vector2(.08f,.76f), new Vector2(.94f,.84f), 13).color = accents[0];
-        Label(menu.transform, "Explore with a guide", new Vector2(.08f,.63f), new Vector2(.94f,.76f), 34);
-        Label(menu.transform, "Ask a question, look closely at an exhibit, or meet someone in one of Lumen’s four destinations.",
-            new Vector2(.08f,.46f), new Vector2(.91f,.63f), 17);
-        var enter = Button(menu.transform, "START EXPERIENCE", new Vector2(.08f,.34f), new Vector2(.92f,.44f), StartExperience);
-        enter.GetComponentInChildren<TMP_Text>().text = "Open the courtyard";
-        enter.GetComponent<UnityEngine.UI.Image>().color = new Color(.16f,.40f,.37f);
-        Button(menu.transform, "CHOOSE ENVIRONMENT", new Vector2(.08f,.22f), new Vector2(.92f,.32f), () => ShowMap(false))
-            .GetComponentInChildren<TMP_Text>().text = "Explore destinations";
-        Button(menu.transform, "WORLD MAP", new Vector2(.08f,.09f), new Vector2(.37f,.18f), () => ShowMap(true)).GetComponentInChildren<TMP_Text>().text = "Atlas";
-        Button(menu.transform, "SETTINGS", new Vector2(.39f,.09f), new Vector2(.66f,.18f), OpenSettings).GetComponentInChildren<TMP_Text>().text = "Settings";
-        Button(menu.transform, "ABOUT", new Vector2(.68f,.09f), new Vector2(.92f,.18f), ShowAbout).GetComponentInChildren<TMP_Text>().text = "About";
+        navigation = Panel(root.transform, "Website navigation", new Vector2(0,.915f), Vector2.one, Ink, false);
+        Label(navigation.transform, "Lumen", new Vector2(.035f,.12f), new Vector2(.20f,.88f), 29);
+        menu = Panel(root.transform, "Main menu", new Vector2(.025f,.09f), new Vector2(.975f,.895f), Color.clear, false);
+        var introduction = Panel(menu.transform, "Welcome to Lumen", new Vector2(0,.40f), new Vector2(.53f,1), new Color(.025f,.047f,.065f,.97f));
+        Label(introduction.transform, "A SPACE TO LEARN AND EXPLORE", new Vector2(.06f,.82f), new Vector2(.95f,.94f), 14).color = accents[0];
+        Label(introduction.transform, "A question can take\nyou somewhere new.", new Vector2(.06f,.49f), new Vector2(.95f,.82f), 40);
+        Label(introduction.transform, "Explore science, history and everyday conversation with a guide beside you.", new Vector2(.06f,.26f), new Vector2(.91f,.49f), 20);
+        Button(introduction.transform, "CHOOSE ENVIRONMENT", new Vector2(.06f,.07f), new Vector2(.53f,.22f), () => ShowMap(false))
+            .GetComponentInChildren<TMP_Text>().text = "Find your destination";
+        Button(introduction.transform, "START EXPERIENCE", new Vector2(.55f,.07f), new Vector2(.94f,.22f), StartExperience)
+            .GetComponentInChildren<TMP_Text>().text = "Meet your guide";
+        var hostCaption = Panel(menu.transform, "Meet Kai", new Vector2(.66f,.42f), new Vector2(.97f,.53f), Ink);
+        Label(hostCaption.transform, "Kai  /  Your discovery companion", new Vector2(.06f,.05f), new Vector2(.94f,.95f), 17);
+        Label(menu.transform, "FOUR PLACES. YOUR OWN PACE.", new Vector2(.02f,.33f), new Vector2(.75f,.40f), 15);
+        for (int i = 0; i < destinations.Length; i++)
+        {
+            int destination = i;
+            float left = i * .252f;
+            var card = Panel(menu.transform, "Destination " + destinations[i], new Vector2(left,0), new Vector2(left+.242f,.32f), Ink);
+            var photo = new GameObject("Preview", typeof(RectTransform), typeof(RawImage));
+            photo.transform.SetParent(card.transform, false);
+            Place((RectTransform)photo.transform, new Vector2(.04f,.28f), new Vector2(.96f,.94f));
+            photo.GetComponent<RawImage>().texture = previews[i];
+            photo.GetComponent<RawImage>().raycastTarget = false;
+            Button(card.transform, "Open " + destinations[i], new Vector2(.04f,.04f), new Vector2(.96f,.26f), () => Travel(destination))
+                .GetComponentInChildren<TMP_Text>().text = titles[i];
+        }
+        footer = Panel(root.transform, "Website footer", Vector2.zero, new Vector2(1,.075f), Ink, false);
+        Label(footer.transform, "Choose a place, ask a question, discover something new.", new Vector2(.035f,.10f), new Vector2(.77f,.90f), 16);
+        Button(footer.transform, "About Lumen", new Vector2(.81f,.12f), new Vector2(.965f,.88f), ShowAbout);
 
-        map = Panel(root.transform, "World atlas", new Vector2(.025f,.04f), new Vector2(.975f,.96f), Ink);
+        map = Panel(root.transform, "World atlas", new Vector2(.025f,.09f), new Vector2(.975f,.895f), Ink);
         Label(map.transform, "THE WORLD AT YOUR OWN PACE", new Vector2(.035f,.87f), new Vector2(.80f,.97f), 28);
         Label(map.transform, "Choose a place. Meet your companion. Follow your curiosity.", new Vector2(.035f,.80f), new Vector2(.85f,.88f), 16);
         Button(map.transform, "BACK", new Vector2(.86f,.90f), new Vector2(.965f,.97f), ShowMenu);
@@ -132,8 +149,9 @@ public sealed class LumenFrontPage : MonoBehaviour
         previewFrame.raycastTarget = false;
         previewCaption = Label(map.transform, "", new Vector2(.69f,.36f), new Vector2(.965f,.42f), 13);
         destinationDescription = Label(map.transform, "", new Vector2(.69f,.20f), new Vector2(.965f,.35f), 17);
-        Button(map.transform, "ENTER ENVIRONMENT", new Vector2(.69f,.085f), new Vector2(.965f,.175f), EnterSelected);
-        chooser = Panel(root.transform, "Choose environment", new Vector2(.04f,.10f), new Vector2(.96f,.90f), Ink);
+        Button(map.transform, "ENTER ENVIRONMENT", new Vector2(.69f,.085f), new Vector2(.965f,.175f), EnterSelected)
+            .GetComponentInChildren<TMP_Text>().text = "Explore";
+        chooser = Panel(root.transform, "Choose environment", new Vector2(.025f,.09f), new Vector2(.975f,.895f), Ink);
         Label(chooser.transform, "WHERE SHALL WE BEGIN?", new Vector2(.04f,.80f), new Vector2(.82f,.96f), 30);
         Button(chooser.transform, "BACK", new Vector2(.86f,.85f), new Vector2(.96f,.95f), ShowMenu);
         for (int i = 0; i < destinations.Length; i++)
@@ -153,23 +171,50 @@ public sealed class LumenFrontPage : MonoBehaviour
             Label(card.transform, roles[i], new Vector2(.43f,.79f), new Vector2(.94f,.92f), 13).color = accents[i];
             Label(card.transform, titles[i], new Vector2(.43f,.61f), new Vector2(.94f,.79f), 23);
             Label(card.transform, descriptions[i], new Vector2(.43f,.29f), new Vector2(.94f,.61f), 14);
-            Button(card.transform, "EXPLORE DESTINATION", new Vector2(.43f,.06f), new Vector2(.95f,.27f), () => { ShowMap(true); SelectDestination(destination); });
+            Button(card.transform, "EXPLORE DESTINATION", new Vector2(.43f,.06f), new Vector2(.95f,.27f), () => Travel(destination))
+                .GetComponentInChildren<TMP_Text>().text = "Explore";
         }
-        about = Panel(root.transform, "About Embodied AI", new Vector2(.13f,.12f), new Vector2(.87f,.88f), Ink);
+        about = Panel(root.transform, "About Embodied AI", new Vector2(.13f,.10f), new Vector2(.87f,.88f), Ink);
         Label(about.transform, "EMBODIED AI", new Vector2(.07f,.80f), new Vector2(.93f,.94f), 32);
         Label(about.transform, "A Multi-Scenario 3D Virtual Assistant with Intelligent Interaction and Environmental Navigation.", new Vector2(.07f,.63f), new Vector2(.93f,.79f), 22);
         ScrollableText(about.transform, "An intelligent companion with a presence in the world around you. Walk, talk, ask questions and discover ideas through natural interaction.\n\nACADEMIC LEARNING  ·  A virtual tutor brings classroom concepts to life.\n\nHISTORICAL EXPLORATION  ·  A virtual guide connects places with their stories.\n\nSOCIAL PRACTICE  ·  A virtual coach supports everyday conversation in the café.", new Vector2(.07f,.23f), new Vector2(.93f,.62f), 18);
         Button(about.transform, "BACK", new Vector2(.07f,.07f), new Vector2(.30f,.17f), ShowMenu);
-        settings = Panel(root.transform, "Settings backdrop", Vector2.zero, Vector2.one, Ink, false);
+        settings = Panel(root.transform, "Settings backdrop", new Vector2(0,.075f), new Vector2(1,.915f), Ink, false);
         Label(settings.transform, "MAKE YOURSELF\nCOMFORTABLE", new Vector2(.64f,.63f), new Vector2(.95f,.85f), 29);
         Label(settings.transform, "Display, sound and accessibility preferences are shared across all your visits.", new Vector2(.64f,.43f), new Vector2(.94f,.61f), 18);
         Button(settings.transform, "BACK", new Vector2(.64f,.14f), new Vector2(.94f,.22f), ShowMenu);
-        reopen = Button(root.transform, "MAIN MENU", new Vector2(.83f,.94f), new Vector2(.975f,.99f), ShowMenu).gameObject;
+        help = Panel(root.transform, "How to explore", new Vector2(.07f,.11f), new Vector2(.93f,.88f), Ink);
+        Label(help.transform, "Make yourself at home", new Vector2(.06f,.79f), new Vector2(.94f,.94f), 33);
+        string[] steps = { "01  Choose a place", "02  Ask your guide", "03  Look a little closer" };
+        string[] detail = {
+            "Enter the classroom, museum, Ancient Rome or café. Each place has a guide and objects to discover.",
+            "Open Chat to type. For speech, switch on the microphone or hold V. You can always use text.",
+            "Use WASD to walk. Right-click for mouse look and press Esc to release it. Look at an exhibit and press E, or choose Talk above a person." };
+        for (int i = 0; i < steps.Length; i++)
+        {
+            float top = .75f - i * .20f;
+            Label(help.transform, steps[i], new Vector2(.06f,top-.065f), new Vector2(.94f,top), 22).color = accents[i];
+            Label(help.transform, detail[i], new Vector2(.06f,top-.18f), new Vector2(.94f,top-.07f), 18);
+        }
+        Label(help.transform, "Settings includes movement keys, sound, text size and reduced motion. Worlds returns you to the courtyard.", new Vector2(.06f,.055f), new Vector2(.94f,.15f), 17);
+        AddTab("Explore", .25f, menu, ShowMenu);
+        AddTab("Destinations", .39f, chooser, () => ShowMap(false));
+        AddTab("Atlas", .56f, map, () => ShowMap(true));
+        AddTab("How to use", .68f, help, () => ShowOnly(help));
+        AddTab("Settings", .84f, settings, OpenSettings);
+        reopen = Button(root.transform, "EXPLORE", new Vector2(.83f,.94f), new Vector2(.975f,.99f), ShowMenu).gameObject;
         reopen.name = "Open front page";
         presentationLights = new GameObject("Front page portrait lighting");
         presentationLights.transform.SetParent(transform, false);
         AddPortraitLight("Warm key", new Vector3(-2f,2.6f,-2f), new Color(1,.86f,.70f), 2.6f);
         AddPortraitLight("Cool rim", new Vector3(1.6f,2.2f,1f), new Color(.55f,.77f,1), 2f);
+    }
+
+    private void AddTab(string label, float left, GameObject page, UnityEngine.Events.UnityAction action)
+    {
+        var tab = Button(navigation.transform, "Navigate " + label, new Vector2(left,.14f), new Vector2(left + (label == "Destinations" ? .16f : .12f),.86f), action);
+        tab.GetComponentInChildren<TMP_Text>().text = label;
+        tabs.Add((tab, page));
     }
 
     private void AddPortraitLight(string label, Vector3 offset, Color color, float intensity)
@@ -271,7 +316,7 @@ public sealed class LumenFrontPage : MonoBehaviour
         selected=index; destinationTitle.text=titles[index]; destinationTitle.color=accents[index];
         destinationDescription.text=descriptions[index]; preview.texture=previews[index];
         preview.color=previews[index]!=null?Color.white:accents[index]*.45f;
-        previewCaption.text=roles[index]+(previews[index]!=null?"  /  SCENE PREVIEW":"  /  PREVIEW UNAVAILABLE");
+        previewCaption.text=previews[index]!=null?"Destination preview":"Preview unavailable";
         // Crop to fill the preview window while preserving the image proportions.
         Canvas.ForceUpdateCanvases();
         if(previews[index]!=null)
@@ -294,9 +339,11 @@ public sealed class LumenFrontPage : MonoBehaviour
         { previewFrame.color=new Color(accents[selected].r,accents[selected].g,accents[selected].b,.22f*(1-t/.3f)); yield return null; }
         previewFrame.color=Color.clear; selectionTransition=null;
     }
-    private void EnterSelected()
+    private void EnterSelected() => Travel(selected);
+
+    private void Travel(int destination)
     {
-        var result=ScenarioTransitionService.RequestTravel(destinations[selected]);
+        var result=ScenarioTransitionService.RequestTravel(destinations[destination]);
         if(!result.accepted)destinationDescription.text=result.reason;
     }
     private void ShowAbout() => ShowOnly(about);
@@ -319,8 +366,14 @@ public sealed class LumenFrontPage : MonoBehaviour
     private void ShowOnly(GameObject page)
     {
         CloseSettings();
-        foreach(var item in new[]{menu,map,chooser,about,settings}) item.SetActive(item==page);
+        foreach(var item in new[]{menu,map,chooser,about,settings,help}) item.SetActive(item==page);
         reopen.SetActive(false);
+        navigation.SetActive(page != null);
+        footer.SetActive(page != null);
+        foreach (var tab in tabs)
+        {
+            tab.button.GetComponent<Image>().color = tab.page == page ? new Color(.18f,.40f,.42f) : new Color(.08f,.14f,.18f);
+        }
         LumenAccessibility.MenuOpen=true;
         if(page!=null)Focus(page);
     }

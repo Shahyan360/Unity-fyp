@@ -1,7 +1,7 @@
 param([switch]$CheckOnly, [int]$Port = 5000)
 $ErrorActionPreference = 'Stop'
 $backend = Join-Path (Split-Path -Parent $PSScriptRoot) 'embodied-ai-backend'
-foreach ($setting in @('LUMEN_PYTHON','LUMEN_STT_MODEL')) {
+foreach ($setting in @('LUMEN_PYTHON','LUMEN_STT_MODEL','LUMEN_PIPER_HOME')) {
     if (-not [Environment]::GetEnvironmentVariable($setting,'Process')) {
         [Environment]::SetEnvironmentVariable($setting,[Environment]::GetEnvironmentVariable($setting,'User'),'Process')
     }
@@ -43,9 +43,10 @@ try {
             if (-not $env:LUMEN_NUM_GPU) { $env:LUMEN_NUM_GPU = '-1' }
         }
         $address = if ($env:OLLAMA_BASE_URL) { $env:OLLAMA_BASE_URL } else { 'http://127.0.0.1:11434' }
-        $warmup = @{model=$env:OLLAMA_MODEL; messages=@(); keep_alive='30m'; think=$false; options=@{num_ctx=2048;num_gpu=[int]$env:LUMEN_NUM_GPU;num_thread=4}} | ConvertTo-Json -Depth 5
+        $warmup = @{model=$env:OLLAMA_MODEL; messages=@(@{role='user';content='Reply with the single word Ready.'}); stream=$false; keep_alive='30m'; think=$false; options=@{num_ctx=2048;num_predict=12;num_gpu=[int]$env:LUMEN_NUM_GPU;num_thread=4}} | ConvertTo-Json -Depth 5
         Write-Host "Warming local model $env:OLLAMA_MODEL ..."
-        Invoke-RestMethod "$address/api/chat" -Method Post -ContentType 'application/json' -Body $warmup -TimeoutSec 90 | Out-Null
+        $warmAnswer = Invoke-RestMethod "$address/api/chat" -Method Post -ContentType 'application/json' -Body $warmup -TimeoutSec 90
+        if ([string]::IsNullOrWhiteSpace($warmAnswer.message.content)) { throw 'The local model loaded but did not produce an answer.' }
     }
     Write-Host "Starting Lumen backend at http://127.0.0.1:$Port. Keep this window open; Ctrl+C stops it."
     & $python -I (Join-Path $backend 'run_local.py')

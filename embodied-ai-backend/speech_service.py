@@ -31,6 +31,14 @@ class SpeechService:
         with self.lock:
             try:
                 self.load()
+                # Prepare the decoder before the visitor's first utterance.
+                # Discard the synthetic silence; it is never a conversation turn.
+                import numpy as np
+                segments, _ = self.model.transcribe(np.zeros(16000, dtype=np.float32),
+                    language="en", beam_size=1, temperature=0,
+                    condition_on_previous_text=False, vad_filter=False)
+                for _ in segments:
+                    pass
             except (ImportError, RuntimeError) as exc:
                 self.error = str(exc)
 

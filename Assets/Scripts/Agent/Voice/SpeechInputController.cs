@@ -123,6 +123,7 @@ public sealed class SpeechInputController:MonoBehaviour
     }
     private void Update()
     {
+        if(statusCanvas!=null)statusCanvas.SetActive(!LumenFrontPage.IsOpen);
         if(Instance!=this||!enabledForThisBuild)return;
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (statusText != null && Time.unscaledTime >= nextCheck)

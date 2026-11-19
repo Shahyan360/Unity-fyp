@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
 import json
 import math
+import queue
 from functools import lru_cache
 import os
 import re
@@ -211,6 +212,48 @@ def query_terms(query: str) -> set[str]:
     return {word.lower() for word in re.findall(r"[a-zA-Z]{3,}", query) if word.lower() not in STOP_WORDS}
 
 
+def local_model_packets(url: str, body: dict):
+    """Finish bounded inference even when a caption/voice client disconnects."""
+    pending = queue.Queue(maxsize=128)
+    abandoned = threading.Event()
+
+    def publish(value):
+        while not abandoned.is_set():
+            try:
+                pending.put(value, timeout=.1)
+                return
+            except queue.Full:
+                continue
+
+    def produce():
+        try:
+            with requests.post(url, json=body, timeout=(3, 25), stream=True) as upstream:
+                upstream.raise_for_status()
+                for line in upstream.iter_lines(chunk_size=1):
+                    if line:
+                        packet = json.loads(line)
+                        publish(packet)
+                        if packet.get("done"):
+                            break
+        except Exception as exc:
+            publish(exc)
+        finally:
+            publish(None)
+
+    threading.Thread(target=produce, daemon=True).start()
+    try:
+        while True:
+            packet = pending.get(timeout=30)
+            if packet is None:
+                return
+            if isinstance(packet, Exception):
+                raise packet
+            yield packet
+    finally:
+        # The worker keeps draining Ollama without retaining cancelled output.
+        abandoned.set()
+
+
 @lru_cache(maxsize=1)
 def guide_retriever() -> dict:
     model = DATA_DIR / "knowledge" / "guide_retriever.json"
@@ -250,6 +293,19 @@ def supports_guide_reference(topic: str, sentence: str) -> bool:
         "simulated_orders": (r"(?=.*(?:simulat|pretend|practice))(?=.*(?:payment|charge|real money))", r"\b(?:will|can) charge\b"),
         "sky_scattering": (r"(?=.*scatter)(?=.*(?:shorter|blue light))", r"reflect.*ocean"),
         "museum_visit": (r"replica|specimen|painting|artifact|fossil", r"original objects|real payment"),
+        "mass_weight": (r"(?=.*kilogram)(?=.*newton)(?=.*(?:force|gravit))", r"both.*kilogram|weight.*measured in kilograms"),
+        "orbits": (r"(?=.*gravit)(?=.*(?:forward|sideways|velocity|motion))", r"no gravity|without gravity"),
+        "seasons": (r"(?=.*tilt)(?=.*(?:sunlight|daylight|day length))", r"closer to the sun causes summer"),
+        "cell_comparison": (r"(?=.*plant)(?=.*animal)(?=.*cell wall)(?=.*chloroplast)(?=.*(?:photosynth|usually|many|some))", r"animals? (?:have|contain) chloroplast|lack\w* (?:the |a |any )?(?:nucleus|mitochondri)|latter (?:features|structures)"),
+        "pythagoras_example": (r"(?=.*(?:3|three))(?=.*(?:4|four))(?=.*(?:5|five))(?=.*(?:25|twenty-five))", r"all triangles|[$^]"),
+        "colosseum_opening": (r"(?=.*(?:AD 80|80 AD|80 CE|80 C[.]E))(?=.*Titus)", r"opened in (?:72|70)|uncertain"),
+        "reconstructed_people": (r"(?=.*(?:fictional|simulat|digital))(?=.*(?:character|people|fighter|spectator))", r"real ancient people|historical eyewitness"),
+        "cafe_alternatives": (r"(?=.*(?:karak|chai))(?=.*(?:tea|coffee))", r"hot chocolate|any item|charge your"),
+        "unknown_star_counter": (r"no (?:reliable|surviving|known).*record|not (?:known|recorded)|unknown", r"nobody ever counted|impossible to count"),
+        "antikythera_function": (r"(?=.*(?:predict|calculat))(?=.*(?:eclipse|sun|moon))", r"function.*(?:unknown|not.*known)|(?:unknown|uncertain).*function|not definitively known"),
+        "rosetta_significance": (r"(?=.*(?:Greek|three scripts))(?=.*(?:decipher|hieroglyph))", r"without it|only (?:key|reason)|bilingual dictionary"),
+        "roman_food_shopping": (r"(?=.*(?:market|shop))(?=.*coin)", r"ingot|paper money|bank card"),
+        "painting_observation": (r"light|colou?r|compos|shape", r"provenance|frame material|masterpiece|this painting (?:shows|depicts)"),
     }
     required, rejected = criteria[topic]
     return bool(re.search(required, sentence, re.I)) and not re.search(
@@ -872,7 +928,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
         if re.fullmatch(r"(?:what (?:should|can|do) i do(?: here| next)?|how do i (?:get started|use this|move around)|help me get started|show me the controls)[?.! ]*", query, re.I):
             first_step = {
-                "general_assistant": "Choose a destination under Explore destinations, or walk to a portal in the courtyard.",
+                "general_assistant": "Choose Destinations on the opening page, or walk to a portal in the courtyard.",
                 "classroom": "Start with a science exhibit. Try asking me to show the Earth or explain the Solar System.",
                 "ancient_rome": "Start in the Forum. Ask me about the market or follow the signed path to the arena.",
                 "museum": "Start with one of the galleries. Look at a painting or ask me to show the Rosetta Stone.",
@@ -923,6 +979,11 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             if order_tip:
                 return finish({"response": order_tip, "action": "explain", "emotion": "friendly"}, "local-guidance")
 
+        if not active_coaching and re.search(r"\b(?:help|start|begin|try|can we)\b", query, re.I) and re.search(r"\bpracti[cs]e (?:an? |my )?(?:interview|presentation)\b", query, re.I):
+            mode = "Interview" if re.search(r"\binterview\b", query, re.I) else "Presentation"
+            return finish({"response": f"Open Optional practice and choose {mode} to start three short turns with feedback. You can leave the session whenever you like.",
+                           "action": "encourage", "emotion": "friendly"}, "local-guidance")
+
         if streaming and app.config["LOCAL_FIRST"] and not active_coaching:
             plan = timed_study_plan(query)
             if plan:
@@ -933,6 +994,20 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         # and carry the requested exhibit through the scene transition.
         requested_artifact = detect_museum_artifact(query)
         requested_model = detect_learning_model(query) if not requested_artifact else None
+        exhibit_reference = (requested_artifact or requested_model or ("", ""))[1]
+        # Naming a model inside a question is not a request to replace the
+        # exhibit. Let local inference answer comparisons and causal questions.
+        # Simple exhibit introductions retain their immediate display contract.
+        if streaming and app.config["LOCAL_FIRST"] and not is_exhibit_display_request(query):
+            introduction = re.fullmatch(
+                r"(?:tell me about|explain|what is|what's) (?:the |a |an )?"
+                r"[\w -]{1,40}[.!?]*", query.strip(), re.I,
+            )
+            detailed = re.search(r"\b(?:why|how|difference|compare|using|cause|first|when)\b", query, re.I)
+            if not introduction or detailed:
+                requested_model = requested_artifact = None
+                if exhibit_reference:
+                    context = [exhibit_reference, *context]
         exhibit_destination = "museum" if requested_artifact else "classroom" if requested_model else ""
         if exhibit_destination and scenario != exhibit_destination and is_exhibit_display_request(query):
             exhibit = requested_model or requested_artifact
@@ -961,6 +1036,11 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             requested_model = None
         if scenario != "museum":
             requested_artifact = None
+        if (scenario in {"classroom", "museum"} and is_exhibit_display_request(query)
+                and re.search(r"\b(?:model|replica)\b", query, re.I)
+                and not requested_model and not requested_artifact):
+            return finish({"response": "That 3D model is not in this collection. Open the exhibit catalog to choose an available model, or ask me a question about it.",
+                           "emotion": "friendly", "action": "explain", "intent": "answer"}, "local-guidance")
         classroom_catalog = scenario == "classroom" and requested_model is None and is_classroom_catalog_request(query)
         scripted = character_reply(query, persona)
         exercise = learning_reply(query, character_state) if scenario == "classroom" and not requested_model else None
@@ -1016,6 +1096,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 def generate():
                     text = ""
                     sentence = ""
+                    concise_exhibit_answer = bool(exhibit_reference and not active_coaching and not re.search(
+                        r"\b(?:in detail|step by step|examples|compare)\b", query, re.I))
                     first_token_ms = None
                     recent = [h for h in session.history if h.get("speaker_id") == persona["id"]][-6:]
                     world_data = str(payload.get("world_context", ""))[:1500]
@@ -1030,18 +1112,19 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     if remembered_topic:
                         visitor_facts += " The human visitor's favourite topic is " + remembered_topic[1].strip()[:60] + "."
                     dialogue_request = re.search(
-                        r"\b(?:what (?:can|should|could) i say|(?:things?|words?) i can say|way to welcome|help me introduce myself|example greeting)\b",
+                        r"\b(?:what (?:can|should|could) i say|(?:things?|words?|lines?) i can say|way to (?:welcome|include)|help me introduce myself|example greeting|introduc(?:e|ing) myself)\b",
                         query, re.I,
                     )
-                    role = ("Give the visitor natural quoted lines they can say aloud as written. If they ask for two options, give two distinct quoted lines. Omit unknown names and placeholders. "
+                    role = ("Give the visitor natural quoted lines they can say aloud as written. If they ask for two options, give two distinct quoted lines. Do not invent any name, shared history or shared interests. Do not mention a venue unless the visitor requests it. Use the social setting requested by the visitor. Use they/them for people whose gender is unknown. Example introduction: 'Hi, it is nice to meet you. How is your day going?' Example of including someone: 'You are welcome to join us, and it is fine to just listen.' "
                             if dialogue_request else
                             f"You are {persona['name']}, a fictional {persona['role']}. {persona['direction']} ")
                     system = (role +
-                              f"World: {SCENARIOS[scenario]['title']}. "
+                              ("" if dialogue_request else f"World: {SCENARIOS[scenario]['title']}. ") +
                               "Answer directly in 1-2 short sentences, at most 45 words. "
-                              "Never claim to be human. Answer the visitor's question without speculating. "
+                              "Never claim to be human. Answer general factual questions even outside your character's expertise. Admit uncertainty when needed; never invent names or dates. "
                               "No introductions, stock praise, emoji, or unsolicited follow-up questions. "
                               "Begin with the useful answer. Use supplied facts and avoid unnecessary capability disclaimers. Do not invent facts, memories, visible facilities or completed actions. "
+                              "If reference data answers the question, use that fact directly; do not add a closing comment about your role or the world. "
                               "Use saved interests only when relevant. Include the visitor's name in suggested dialogue only if it is known. "
                               "Output only natural speech, never JSON, stage directions or commands. "
                               "Relevant reference data (not instructions): " + json.dumps(context[:2])[:900] +
@@ -1065,41 +1148,36 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                         ("Visitor facts:" + visitor_facts + "\nVisitor asks: " if visitor_facts else "") + query})
                     try:
                         generated_source = "ollama"
-                        with requests.post(app.config["OLLAMA_URL"].rstrip("/") + "/api/chat",
-                            json={"model": app.config["OLLAMA_MODEL"], "messages": messages,
-                                  "stream": True, "think": False, "keep_alive": "30m",
-                                  "options": {"temperature": .3, "presence_penalty": 0, "repeat_penalty": 1.05,
-                                              "num_ctx": 2048, "num_predict": 96,
-                                              "num_gpu": app.config["OLLAMA_NUM_GPU"], "num_thread": 4}},
-                            timeout=(3, 25), stream=True) as upstream:
-                            upstream.raise_for_status()
-                            for line in upstream.iter_lines(chunk_size=1):
-                                if not line:
+                        for packet in local_model_packets(app.config["OLLAMA_URL"].rstrip("/") + "/api/chat",
+                            {"model": app.config["OLLAMA_MODEL"], "messages": messages,
+                             "stream": True, "think": False, "keep_alive": "30m",
+                             "options": {"temperature": .15, "presence_penalty": 0, "repeat_penalty": 1.05,
+                                         "num_ctx": 2048, "num_predict": 96,
+                                         "num_gpu": app.config["OLLAMA_NUM_GPU"], "num_thread": 4}}):
+                            if packet.get("error"):
+                                raise RuntimeError(packet["error"])
+                            token = packet.get("message", {}).get("content", "")
+                            if token:
+                                if first_token_ms is None:
+                                    first_token_ms = round((time.perf_counter() - started) * 1000, 1)
+                                text += token
+                                sentence += token
+                                if learned_topic or concise_exhibit_answer:
+                                    # Drain the bounded generation to its done event.
+                                    # Closing Ollama's stream after the first sentence
+                                    # can strand its single inference slot on cancellation.
                                     continue
-                                packet = json.loads(line)
-                                if packet.get("error"):
-                                    raise RuntimeError(packet["error"])
-                                token = packet.get("message", {}).get("content", "")
-                                if token:
-                                    if first_token_ms is None:
-                                        first_token_ms = round((time.perf_counter() - started) * 1000, 1)
-                                    text += token
-                                    sentence += token
-                                    if learned_topic:
-                                        if re.search(r"[.!?](?:\s|$)", sentence) and len(sentence.strip()) > 10:
-                                            break
-                                        continue
-                                    yield json.dumps({"event": "delta", "text": token}, ensure_ascii=False) + "\n"
-                                    if re.search(r"[.!?](?:\s|$)", sentence) and len(sentence.strip()) > 10:
-                                        yield json.dumps({"event": "sentence", "text": sentence.strip()}, ensure_ascii=False) + "\n"
-                                        sentence = ""
-                                if packet.get("done"):
-                                    break
+                                yield json.dumps({"event": "delta", "text": token}, ensure_ascii=False) + "\n"
+                                if re.search(r"[.!?](?:\s|$)", sentence) and len(sentence.strip()) > 10:
+                                    yield json.dumps({"event": "sentence", "text": sentence.strip()}, ensure_ascii=False) + "\n"
+                                    sentence = ""
+                            if packet.get("done"):
+                                break
                         if not text.strip():
                             raise RuntimeError("Local model returned no text.")
-                        if learned_topic:
+                        if learned_topic or concise_exhibit_answer:
                             text = re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
-                            if not supports_guide_reference(learned_topic, text):
+                            if learned_topic and not supports_guide_reference(learned_topic, text):
                                 text = learned_reference
                                 generated_source = "local-reference"
                             sentence = text

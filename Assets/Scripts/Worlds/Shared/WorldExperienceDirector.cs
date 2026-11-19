@@ -621,12 +621,12 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             Button orderButton = CreateButton(root, "OpenCafeMenu", "MENU", new Color(0.92f, 0.52f, 0.45f),
                 new Vector2(0.78f, 0.035f), new Vector2(0.975f, 0.095f), true);
             orderButton.onClick.AddListener(cafeOrders.Show);
-            CreateText(root, "CafeControls", "Controls in VISIT", 11, Muted, FontStyles.Bold,
+            CreateText(root, "CafeControls", "Controls in Settings", 11, Muted, FontStyles.Bold,
                 new Vector2(0.40f, 0.035f), new Vector2(0.76f, 0.095f), TextAlignmentOptions.Right);
         }
         else
         {
-            CreateText(root, "WorldControls", "Controls in VISIT", 11, Muted, FontStyles.Bold,
+            CreateText(root, "WorldControls", "Controls in Settings", 11, Muted, FontStyles.Bold,
                 new Vector2(0.40f, 0.035f), new Vector2(0.975f, 0.095f), TextAlignmentOptions.Right);
         }
     }

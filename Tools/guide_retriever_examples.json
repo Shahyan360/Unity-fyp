@@ -1,50 +1,407 @@
 {
   "aqueducts": {
-    "scenarios": ["ancient_rome", "general_assistant"],
+    "scenarios": [
+      "ancient_rome",
+      "general_assistant"
+    ],
     "reference": "Roman aqueducts brought fresh water from elevated springs into towns using gravity. The channels usually followed a gentle downhill slope. Their arches kept the channel at the required height across valleys.",
-    "train": ["How did Romans get water into their cities?", "How did aqueducts move water without pumps?", "What supplied fresh water to Roman towns?", "Why did aqueducts use arches and slopes?", "Where did ancient Rome get drinking water?", "How did gravity carry water through an aqueduct?"],
-    "held_out": ["How did Romans get fresh water into towns?", "How could an aqueduct carry water uphill without a pump?"]
+    "train": [
+      "How did Romans get water into their cities?",
+      "How did aqueducts move water without pumps?",
+      "What supplied fresh water to Roman towns?",
+      "Why did aqueducts use arches and slopes?",
+      "Where did ancient Rome get drinking water?",
+      "How did gravity carry water through an aqueduct?"
+    ],
+    "held_out": [
+      "How did Romans get fresh water into towns?",
+      "How could an aqueduct carry water uphill without a pump?"
+    ]
   },
   "lunar_phases": {
-    "scenarios": ["classroom", "general_assistant"],
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
     "reference": "The Moon orbits Earth. The Sun lights about half of the Moon, and from Earth we see different fractions of that illuminated half as the Moon moves along its orbit. Earth's shadow causes lunar eclipses, not the usual Moon phases.",
-    "train": ["Why do we see phases of the Moon?", "Why does the Moon change shape?", "How does the Moon look different over a month?", "Why is the Moon a crescent sometimes?", "Does Earth's shadow cause lunar phases?", "Why does a full moon look different from a new moon?"],
-    "held_out": ["What makes the moon look different throughout the month?", "Explain why the Moon has phases in simple terms."]
+    "train": [
+      "Why do we see phases of the Moon?",
+      "Why does the Moon change shape?",
+      "How does the Moon look different over a month?",
+      "Why is the Moon a crescent sometimes?",
+      "Does Earth's shadow cause lunar phases?",
+      "Why does a full moon look different from a new moon?"
+    ],
+    "held_out": [
+      "What makes the moon look different throughout the month?",
+      "Explain why the Moon has phases in simple terms."
+    ]
   },
   "sleep_learning": {
-    "scenarios": ["classroom", "general_assistant"],
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
     "reference": "Sleep helps the brain consolidate memories formed while awake. Enough rest also supports attention and can help students retain new information.",
-    "train": ["Why is sleep important for learning?", "How does rest help students retain information?", "Why does sleep improve memory?", "Does getting enough sleep help my brain remember?", "Why do tired students struggle to concentrate?", "How does sleeping help us learn and remember?"],
-    "held_out": ["Why does getting enough rest help students retain information?", "How can sleep help my memory after studying?"]
+    "train": [
+      "Why is sleep important for learning?",
+      "How does rest help students retain information?",
+      "Why does sleep improve memory?",
+      "Does getting enough sleep help my brain remember?",
+      "Why do tired students struggle to concentrate?",
+      "How does sleeping help us learn and remember?"
+    ],
+    "held_out": [
+      "Why does getting enough rest help students retain information?",
+      "How can sleep help my memory after studying?"
+    ]
   },
   "forum": {
-    "scenarios": ["ancient_rome", "general_assistant"],
+    "scenarios": [
+      "ancient_rome",
+      "general_assistant"
+    ],
     "reference": "The Roman Forum was a civic center with public meeting places, markets, law courts, basilicas, temples and monuments. Its buildings and uses changed over centuries.",
-    "train": ["What did people do in the Roman Forum?", "Why was the Forum important to Romans?", "What happened in the Forum in ancient Rome?", "Was the Forum a market or a civic center?", "What buildings surrounded the Roman Forum?", "What was the Forum used for?"],
-    "held_out": ["Why did Roman citizens gather in the Forum?", "Was the ancient Forum used for public meetings?"]
+    "train": [
+      "What did people do in the Roman Forum?",
+      "Why was the Forum important to Romans?",
+      "What happened in the Forum in ancient Rome?",
+      "Was the Forum a market or a civic center?",
+      "What buildings surrounded the Roman Forum?",
+      "What was the Forum used for?"
+    ],
+    "held_out": [
+      "Why did Roman citizens gather in the Forum?",
+      "Was the ancient Forum used for public meetings?"
+    ]
   },
   "museum_replicas": {
-    "scenarios": ["museum", "general_assistant"],
+    "scenarios": [
+      "museum",
+      "general_assistant"
+    ],
     "reference": "Lumen's museum is a teaching gallery. It displays digital replicas, models and interpretations of artifacts and specimens. It does not contain physical originals.",
-    "train": ["Are museum objects originals or replicas?", "Does the gallery show real artifacts?", "Are the museum specimens original?", "Are the exhibits copies?", "Are these objects actual antiques?", "Is the museum filled with replicas and models?"],
-    "held_out": ["Are the specimens originals or replicas?", "Does this museum contain original objects?"]
+    "train": [
+      "Are museum objects originals or replicas?",
+      "Does the gallery show real artifacts?",
+      "Are the museum specimens original?",
+      "Are the exhibits copies?",
+      "Are these objects actual antiques?",
+      "Is the museum filled with replicas and models?"
+    ],
+    "held_out": [
+      "Are the specimens originals or replicas?",
+      "Does this museum contain original objects?"
+    ]
   },
   "museum_visit": {
-    "scenarios": ["general_assistant", "museum"],
+    "scenarios": [
+      "general_assistant",
+      "museum"
+    ],
     "reference": "In the museum, you can explore digital artifact replicas, natural history specimens and paintings. Try asking about the Rosetta Stone or the Antikythera Mechanism.",
-    "train": ["What can I learn in the museum?", "What can I see in the museum?", "What kinds of exhibits are in the museum?", "Tell me about the museum galleries", "What does the museum teach?", "Can you describe what is available in the museum?"],
-    "held_out": ["Do not take me to the museum. What can I learn there?", "What could I explore inside the museum?"]
+    "train": [
+      "What can I learn in the museum?",
+      "What can I see in the museum?",
+      "What kinds of exhibits are in the museum?",
+      "Tell me about the museum galleries",
+      "What does the museum teach?",
+      "Can you describe what is available in the museum?"
+    ],
+    "held_out": [
+      "Do not take me to the museum. What can I learn there?",
+      "What could I explore inside the museum?"
+    ]
   },
   "simulated_orders": {
-    "scenarios": ["cafe"],
+    "scenarios": [
+      "cafe"
+    ],
     "reference": "The café menu and orders are a simulation for practice. Visitors can place a pretend order at the menu, and the application cannot charge a card or take real payments.",
-    "train": ["Can you charge my card for this order?", "Does it cost real money to order coffee?", "Can I pay for the order?", "How do I buy a drink in the cafe?", "Are cafe orders simulated?", "Do you accept cash or credit cards?"],
-    "held_out": ["Can you take my order and charge my card?", "Do I have to pay real money for coffee here?"]
+    "train": [
+      "Can you charge my card for this order?",
+      "Does it cost real money to order coffee?",
+      "Can I pay for the order?",
+      "How do I buy a drink in the cafe?",
+      "Are cafe orders simulated?",
+      "Do you accept cash or credit cards?",
+      "Do customers pay with real money for their drinks?",
+      "Is paying for coffee here real or pretend?",
+      "Is it possible to charge my bank card?",
+      "Can my bank card be charged here?"
+    ],
+    "held_out": [
+      "Can you take my order and charge my card?",
+      "Do I have to pay real money for coffee here?"
+    ]
   },
   "sky_scattering": {
-    "scenarios": ["classroom", "general_assistant"],
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
     "reference": "Air molecules scatter shorter visible wavelengths, such as blue, more strongly than red. This sends blue light toward us from many directions and makes the daytime sky appear blue.",
-    "train": ["Why does the sky look blue?", "What gives the daytime sky its blue color?", "Why is the sky blue in daylight?", "How does air scatter blue sunlight?", "Why is the sky blue instead of red?", "Explain Rayleigh scattering and blue skies"],
-    "held_out": ["What makes a clear sky appear blue?", "Why do we see blue in the daytime sky?"]
+    "train": [
+      "Why does the sky look blue?",
+      "What gives the daytime sky its blue color?",
+      "Why is the sky blue in daylight?",
+      "How does air scatter blue sunlight?",
+      "Why is the sky blue instead of red?",
+      "Explain Rayleigh scattering and blue skies"
+    ],
+    "held_out": [
+      "What makes a clear sky appear blue?",
+      "Why do we see blue in the daytime sky?"
+    ]
+  },
+  "mass_weight": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "Mass measures inertia and is expressed in kilograms. Weight is gravitational force, measured in newtons; it changes with local gravity even when mass stays the same.",
+    "train": [
+      "What is the difference between mass and weight?",
+      "Is weight measured in kilograms or newtons?",
+      "Does my mass change on the Moon?",
+      "How are mass and gravitational weight different?",
+      "What units do we use for weight and mass?",
+      "Why do I weigh less on the Moon?"
+    ],
+    "held_out": [
+      "Compare mass with weight.",
+      "Is weight a force while mass stays the same?"
+    ]
+  },
+  "orbits": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "Gravity pulls a planet toward the Sun while its sideways motion carries it forward. Together these produce a curved orbit: the planet continually falls toward the Sun without hitting it.",
+    "train": [
+      "How does gravity keep planets in orbit?",
+      "Why do planets not fall into the Sun?",
+      "What keeps Earth moving around the Sun?",
+      "How do forward motion and gravity create an orbit?",
+      "Why does a planet follow a curved path?",
+      "Why does gravity bend the path of a planet?",
+      "Why do orbiting planets keep falling around the Sun?",
+      "How does an orbit stop a planet from falling straight into the Sun?"
+    ],
+    "held_out": [
+      "How do planets stay in orbit around the Sun?",
+      "Why do planets orbit instead of falling straight down?"
+    ]
+  },
+  "seasons": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "Earth's tilted axis changes the angle of sunlight and the length of daylight through the year. The hemisphere tilted toward the Sun has summer; the other has winter. Distance from the Sun is not the main cause.",
+    "train": [
+      "Why does Earth have seasons?",
+      "What causes summer and winter?",
+      "How does axial tilt change the seasons?",
+      "Does being closer to the Sun cause summer?",
+      "Why do the hemispheres have opposite seasons?",
+      "How does daylight change from winter to summer?"
+    ],
+    "held_out": [
+      "What makes the seasons change?",
+      "Why is summer warmer than winter?"
+    ]
+  },
+  "cell_comparison": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "Plant and animal cells both have a nucleus and mitochondria. Plant cells have a cellulose cell wall and usually a large central vacuole; photosynthetic plant cells also have chloroplasts. Animal cells lack cell walls and chloroplasts.",
+    "train": [
+      "Compare plant cells and animal cells.",
+      "What is the difference between plant and animal cells?",
+      "Which parts do plant cells have that animal cells lack?",
+      "Do animal cells have cell walls or chloroplasts?",
+      "Are plant and animal cells the same?",
+      "How are animal cells different from plant cells?"
+    ],
+    "held_out": [
+      "What distinguishes a plant cell from an animal cell?",
+      "Which structures differ in plant versus animal cells?"
+    ]
+  },
+  "pythagoras_example": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "For a right triangle, the squares of the two shorter sides add to the square of the hypotenuse. In a 3-4-5 triangle, 3 squared plus 4 squared equals 9 plus 16, which is 25, or 5 squared.",
+    "train": [
+      "Explain the Pythagorean theorem using a 3-4-5 triangle.",
+      "Why is a 3 4 5 triangle right angled?",
+      "Show the Pythagorean calculation for sides three four and five.",
+      "How does 3 squared plus 4 squared equal 5 squared?",
+      "What is the hypotenuse for sides 3 and 4?",
+      "Give a worked example of the Pythagorean theorem.",
+      "How does the theorem work in an example triangle?",
+      "What does the theorem say about a right triangle with three four five sides?"
+    ],
+    "held_out": [
+      "Use a three-four-five triangle to explain Pythagoras.",
+      "Explain the theorem with the example 3, 4, 5."
+    ]
+  },
+  "unknown_star_counter": {
+    "scenarios": [
+      "classroom",
+      "general_assistant"
+    ],
+    "reference": "No reliable surviving record identifies the first person ever to count stars. Many ancient cultures observed and catalogued stars, so naming a single first person would be speculation.",
+    "train": [
+      "Who was the first person ever to count the stars?",
+      "What is the exact name of the first person to count stars?",
+      "Do we know who counted stars first?",
+      "Name the earliest human who ever counted stars.",
+      "Is there a record of the very first star counter?",
+      "Who first counted all the stars in history?"
+    ],
+    "held_out": [
+      "Can we identify the first human to count stars?",
+      "Who counted the stars before anyone else?"
+    ]
+  },
+  "colosseum_opening": {
+    "scenarios": [
+      "ancient_rome",
+      "general_assistant"
+    ],
+    "reference": "The Colosseum was inaugurated in AD 80 under Emperor Titus. Construction had begun under his father Vespasian, and later additions were made under Domitian.",
+    "train": [
+      "When did the Colosseum open?",
+      "Which emperor inaugurated the Colosseum?",
+      "What year was the Colosseum first opened?",
+      "Did Titus or Vespasian open the Colosseum?",
+      "When was the Flavian Amphitheatre inaugurated?",
+      "Was the Colosseum opened in AD 80?"
+    ],
+    "held_out": [
+      "Who opened the Colosseum and in which year?",
+      "When did people first attend the Colosseum?"
+    ]
+  },
+  "reconstructed_people": {
+    "scenarios": [
+      "ancient_rome",
+      "general_assistant"
+    ],
+    "reference": "The fighters and spectators here are fictional digital characters in a reconstruction. They illustrate aspects of Roman public entertainment; they are not identified historical people or eyewitness records.",
+    "train": [
+      "Are these fighters real people from ancient Rome?",
+      "Are the spectators actual historical people?",
+      "Who are the people fighting in this digital arena?",
+      "Are these gladiators based on named real people?",
+      "Is this a simulation of ancient Roman people?",
+      "Are the crowds fictional or real historical citizens?"
+    ],
+    "held_out": [
+      "Are the people sitting in the arena real Romans?",
+      "Do these fighters portray known ancient people?"
+    ]
+  },
+  "cafe_alternatives": {
+    "scenarios": [
+      "cafe"
+    ],
+    "reference": "Karak chai, a spiced black tea with milk, is the non-coffee drink on the simulated menu. You can also choose a butter croissant or chocolate brownie. Open the menu to practise an order; no real payment is taken.",
+    "train": [
+      "I do not drink coffee. What else can I order?",
+      "Which drinks are not coffee?",
+      "Do you have tea or hot chocolate?",
+      "Can I order something other than coffee?",
+      "What non-coffee drinks are available?",
+      "Is there an alternative if I dislike coffee?",
+      "What can I drink if coffee is not for me?",
+      "What else is there to drink besides a coffee?"
+    ],
+    "held_out": [
+      "What can I drink here besides coffee?",
+      "I dislike coffee. What are my choices?"
+    ]
+  },
+  "antikythera_function": {
+    "scenarios": [
+      "museum",
+      "general_assistant"
+    ],
+    "reference": "The Antikythera Mechanism is an ancient Greek geared astronomical calculator. It predicted positions of the Sun and Moon and the timing of eclipses. Researchers reconstruct missing parts from surviving gears and inscriptions.",
+    "train": [
+      "What did the Antikythera Mechanism do?",
+      "What was the Antikythera device used for?",
+      "How did the Antikythera Mechanism predict eclipses?",
+      "Was the Antikythera machine an astronomical calculator?",
+      "What is the purpose of the ancient Antikythera gears?",
+      "What could the Antikythera Mechanism calculate?"
+    ],
+    "held_out": [
+      "Why did people build the Antikythera Mechanism?",
+      "What was calculated by the Antikythera device?"
+    ]
+  },
+  "rosetta_significance": {
+    "scenarios": [
+      "museum",
+      "general_assistant"
+    ],
+    "reference": "The Rosetta Stone records a decree in hieroglyphic, Demotic and Ancient Greek scripts. Comparing the readable Greek with the Egyptian scripts helped scholars decipher hieroglyphs; it was an important piece of a wider decipherment effort.",
+    "train": [
+      "Why is the Rosetta Stone important?",
+      "What is the Rosetta Stone and why does it matter?",
+      "How did the Rosetta Stone help decipher hieroglyphs?",
+      "Which scripts are written on the Rosetta Stone?",
+      "How did scholars use Greek to understand the Rosetta Stone?",
+      "What is the significance of the Rosetta Stone?"
+    ],
+    "held_out": [
+      "Why did the Rosetta Stone matter to historians?",
+      "How did that stone unlock ancient Egyptian writing?"
+    ]
+  },
+  "roman_food_shopping": {
+    "scenarios": [
+      "ancient_rome"
+    ],
+    "reference": "Roman towns had markets and shops selling foods such as bread, vegetables and fruit. Customers could pay with coins. Availability and prices depended on the place, period and season.",
+    "train": [
+      "How did Roman citizens buy food?",
+      "Where did Romans shop for food?",
+      "How did people pay for bread in ancient Rome?",
+      "What was buying food in a Roman market like?",
+      "Did Romans purchase food from shops with coins?",
+      "How were groceries bought in a Roman town?"
+    ],
+    "held_out": [
+      "Where could a Roman citizen get bread and vegetables?",
+      "What did Romans use to pay shopkeepers for food?"
+    ]
+  },
+  "painting_observation": {
+    "scenarios": [
+      "museum"
+    ],
+    "reference": "Notice where your eye goes first, how light and color guide it, and how the artist arranges shapes and figures. Describe what you can actually see before suggesting a meaning.",
+    "train": [
+      "What should I notice in a painting?",
+      "How do I look at a painting?",
+      "What can I observe in art?",
+      "Help me appreciate a painting.",
+      "How can I describe the composition of a painting?",
+      "What should I look for when viewing art?"
+    ],
+    "held_out": [
+      "Where do I start when looking at a painting?",
+      "How can I understand the visual choices in art?"
+    ]
   }
 }

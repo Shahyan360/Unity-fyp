@@ -46,6 +46,11 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
         var action=ScenarioTransitionService.RequestTravel(world);float until=Time.realtimeSinceStartup+45;
         while(!action.Terminal&&Time.realtimeSinceStartup<until)yield return null;
         yield return new WaitForSecondsRealtime(3);
+        if(world=="home")
+        {
+            FindAnyObjectByType<LumenFrontPage>()?.StartExperience();
+            yield return new WaitForSecondsRealtime(1);
+        }
         string variant=ScenarioRuntimeManager.GetScenarioForScene(SceneManager.GetActiveScene().name);
         Check(action.Succeeded&&variant==(world=="home"?"general_assistant":world),"Actual world "+world+" = "+SceneManager.GetActiveScene().name+"/"+variant);
         if(world=="museum"||world=="classroom")
@@ -104,7 +109,7 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
             coach.StartPractice(mode);float until=Time.realtimeSinceStartup+15;while(coach.State=="Starting"&&Time.realtimeSinceStartup<until)yield return null;
             Check(coach.IsActive&&coach.ActiveMode==mode,mode+" starts real backend session");
             for(int i=0;i<3&&coach.IsActive;i++)
-            {coach.CompleteTurn("I would introduce myself and ask a clear question.",mode+"-"+i);until=Time.realtimeSinceStartup+15;while(coach.IsAdvancing&&Time.realtimeSinceStartup<until)yield return null;Check(coach.Turn==Mathf.Min(i+2,3),mode+" actual backend step after answer "+(i+1));}
+            {coach.CompleteTurn("I would introduce myself and ask a clear question.",mode+"-"+i);until=Time.realtimeSinceStartup+15;while(coach.IsAdvancing&&Time.realtimeSinceStartup<until)yield return null;Check(coach.Turn==Mathf.Min(i+2,3),mode+" actual backend step after answer "+(i+1)+" / "+coach.State+" / turn "+coach.Turn+" / partner "+(live.Partner!=null?live.Partner.GetDisplayName():"companion"));}
             Check(coach.State=="Completed",mode+" completes three steps");coach.EndPractice();Check(coach.State=="Off",mode+" opt out/reset");
         }
         LumenPreferences.SetInt("Lumen.Offline",1);live.enabled=true;live.Reconnect();
@@ -140,18 +145,46 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
     }
     private IEnumerator Panels(string label,string world)
     {
+        if(world=="home")
+        {
+            var front=FindAnyObjectByType<LumenFrontPage>();
+            front?.ShowMenu();yield return new WaitForSecondsRealtime(.7f);
+            foreach(string tab in new[]{"Explore","Destinations","Atlas","How to use","Settings"})
+            {
+                var target=GameObject.Find("Navigate "+tab)?.GetComponent<Button>();
+                Check(target!=null,"Visible website navigation: "+tab);
+                target?.onClick.Invoke();yield return new WaitForSecondsRealtime(.3f);
+                Canvas.ForceUpdateCanvases();RecordOverflow(label+"-navigation-"+tab,VisibleLabels());
+                yield return Capture(label+"-navigation-"+tab.Replace(" ","-"));
+                if(tab=="Settings")yield return PreferencePages(label+"-opening");
+            }
+            front?.ShowMenu();front?.StartExperience();yield return new WaitForSecondsRealtime(.7f);
+            Check(FindAnyObjectByType<WalkableGuideFollower>()?.enabled==true,"Guide movement restored after leaving website menu");
+        }
         foreach(string name in new[]{"VisitHeader","SwitchGuideCharacter","Optional practice","ToggleConversation","RevealWorlds","OpenCafeMenu"})
         {
             var target=GameObject.Find(name);if(target==null)continue;var button=target.GetComponent<Button>()??target.GetComponentInChildren<Button>();if(button==null)continue;
             button.onClick.Invoke();yield return new WaitForSecondsRealtime(1.2f);Canvas.ForceUpdateCanvases();RecordOverflow(label+"-"+name,VisibleLabels());yield return Capture(label+"-"+name);
+            if(name=="VisitHeader")yield return PreferencePages(label);
             if(name=="OpenCafeMenu")FindAnyObjectByType<CafeOrderExperience>()?.Hide();
             else button.onClick.Invoke();yield return new WaitForSecondsRealtime(.5f);
             if(name=="Optional practice"){GameObject.Find("Optional practice panel")?.SetActive(false);LumenAccessibility.MenuOpen=false;}
         }
     }
+    private IEnumerator PreferencePages(string label)
+    {
+        foreach(string page in new[]{"Display","Notebook","Preferences"})
+        {
+            var tab=GameObject.Find("VisitButton "+page)?.GetComponent<Button>();
+            Check(tab!=null,"Preferences category exists: "+page);
+            tab?.onClick.Invoke();yield return new WaitForSecondsRealtime(.3f);Canvas.ForceUpdateCanvases();
+            RecordOverflow(label+"-preferences-"+page,VisibleLabels());
+            yield return Capture(label+"-preferences-"+page.Replace(" ","-"));
+        }
+    }
     private IEnumerator Capture(string name)
     {
-        yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();
+        yield return new WaitForEndOfFrame();var image=LumenPlayerVerification.CaptureOffscreen(Camera.main);
         var pixels=image.GetPixels32();int lit=0;for(int i=0;i<pixels.Length;i+=97)if(pixels[i].r+pixels[i].g+pixels[i].b>24)lit++;
         Check(lit>pixels.Length/97*.04f,name+" nonblank actual view "+Screen.width+"x"+Screen.height);
         File.WriteAllBytes(Path.Combine(output,name+"__"+SceneManager.GetActiveScene().name+"__"+report.build+".png"),image.EncodeToPNG());Destroy(image);

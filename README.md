@@ -41,3 +41,5 @@ Run the backend suite from this folder after installing the voice requirements.
 See [Unity project context](Docs/AI/UnityProjectContext.md) for the scene routes and runtime entry points. [Project progress](PROJECT_PROGRESS.md) and the [completion guide](PROJECT_COMPLETION.md) record earlier milestones.
 
 For the browser target, see the [web release handoff](Docs/AI/WebRelease.md).
+
+For the latest local presentation build, fixes, test results and design references, see the [19 November delivery review](Docs/AI/DeliveryReview-2026-11-19.md). `Tools/Start-LumenDemo.ps1 -Player <path-to-Lumen.exe>` checks actual local generation and Piper before opening a player with separate presentation preferences.

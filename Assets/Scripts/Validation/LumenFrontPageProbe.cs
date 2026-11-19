@@ -50,7 +50,7 @@ public sealed class LumenFrontPageProbe : MonoBehaviour
         FindButton(front,"CHOOSE ENVIRONMENT").onClick.Invoke();
         Check(GameObject.Find("Choose environment")!=null&&GameObject.Find("World atlas")==null,"Chooser is separate from atlas");
         yield return Capture("02-environment-chooser");
-        front.ShowMenu();FindButton(front,"WORLD MAP").onClick.Invoke();
+        front.ShowMenu();FindButton(front,"Navigate Atlas").onClick.Invoke();
         yield return null;
         Canvas.ForceUpdateCanvases();
         var terrain=front.GetComponentInChildren<LumenAtlasTerrain>();
@@ -64,10 +64,10 @@ public sealed class LumenFrontPageProbe : MonoBehaviour
             Check(front.GetComponentsInChildren<TMP_Text>().Any(t=>t.text==title),"Atlas selects "+title);
         }
         yield return Capture("03-world-atlas");
-        front.ShowMenu();FindButton(front,"ABOUT").onClick.Invoke();
+        front.ShowMenu();FindButton(front,"About Lumen").onClick.Invoke();
         Check(front.GetComponentsInChildren<TMP_Text>().Any(t=>t.text.Contains("Environmental Navigation")),"About contains project title");
         yield return Capture("04-about");
-        front.ShowMenu();FindButton(front,"SETTINGS").onClick.Invoke();
+        front.ShowMenu();FindButton(front,"Navigate Settings").onClick.Invoke();
         Check(GameObject.Find("VisitSettings")!=null,"Settings reuses existing visit drawer");
         yield return Capture("05-settings");
         Check(LumenFrontPage.HandleEscape(),"Escape returns to main menu");
