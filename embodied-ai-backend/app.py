@@ -19,6 +19,7 @@ if __name__ == "__main__":
 import json
 import math
 import queue
+import random
 from functools import lru_cache
 import os
 import re
@@ -180,21 +181,61 @@ class LocalStore:
             return self.create(scenario)
 
 
+KNOWLEDGE_SYNONYMS = {
+    "eat": {"food", "meal"}, "ate": {"eat", "food", "meal"}, "eaten": {"eat", "food", "meal"}, "food": {"meal", "eat"},
+    "breakfast": {"meal"}, "lunch": {"meal"}, "dinner": {"meal"}, "supper": {"meal"},
+    "live": {"lived", "home"}, "house": {"home", "insulae"}, "houses": {"home", "insulae"},
+    "fight": {"gladiator"}, "fighter": {"gladiator"}, "bath": {"baths", "thermae"}, "wash": {"baths"},
+    "race": {"chariot", "circus"}, "races": {"chariot", "circus"}, "money": {"coin", "denarius"},
+    "god": {"gods", "worship"}, "religion": {"gods", "worship"}, "language": {"latin"}, "speak": {"language", "latin"},
+    "emperor": {"augustus", "empire"}, "old": {"date", "dated", "century"}, "oldest": {"date", "century"},
+    "nervous": {"anxious", "relax"}, "anxious": {"nervous"}, "order": {"ordering"}, "ordering": {"order"},
+    "stars": {"star", "galaxy"}, "space": {"planet", "galaxy", "solar"}, "red": {"colour", "color"},
+}
+
+
+KNOWLEDGE_FILLER = {"one", "two", "idea", "ideas", "note", "notes", "thing", "things", "something", "anything", "interesting",
+                    "fact", "facts", "know", "want", "learn", "more", "really", "very", "much", "can", "use", "used", "often",
+                    "usually", "such", "other", "most", "all", "not", "but", "only", "out", "now", "new", "good", "time"}
+
+
+def stem(word: str) -> str:
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def knowledge_terms(text: str, expand: bool = False) -> set[str]:
+    words = {w.lower() for w in re.findall(r"[a-zA-Z]{3,}", text)} - STOP_WORDS - KNOWLEDGE_FILLER
+    if expand:
+        for word in list(words):
+            words |= KNOWLEDGE_SYNONYMS.get(word, set())
+    return {stem(w) for w in words}
+
+
 def read_knowledge(scenario: str, query: str, limit: int = 4) -> list[str]:
     scenario = canonical_scenario(scenario)
-    file_name = SCENARIOS[scenario]["knowledge_file"]
-    path = DATA_DIR / "knowledge" / file_name
-    if not path.exists():
+    # The courtyard companion answers questions about every world.
+    files = ({v["knowledge_file"] for k, v in SCENARIOS.items() if k in ("general_assistant", "ancient_rome", "classroom", "cafe", "museum")}
+             if scenario == "general_assistant" else {SCENARIOS[scenario]["knowledge_file"]})
+    chunks = []
+    for file_name in sorted(files):
+        path = DATA_DIR / "knowledge" / file_name
+        if path.exists():
+            chunks += [line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    if not chunks:
         return []
-    chunks = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    terms = query_terms(query)
+    terms = knowledge_terms(query, expand=True)
+    chunk_terms = [knowledge_terms(chunk) for chunk in chunks]
+    frequency = {term: sum(term in c for c in chunk_terms) for term in terms}
     ranked = []
-    for index, chunk in enumerate(chunks):
-        chunk_terms = {word.lower() for word in re.findall(r"[a-zA-Z]{3,}", chunk)}
-        ranked.append((len(terms & chunk_terms), index, chunk))
+    for index, (chunk, words) in enumerate(zip(chunks, chunk_terms)):
+        # Words found on most lines (for example 'roman' in the Rome notes) say little.
+        score = sum(1.0 if frequency[t] <= max(2, len(chunks) / 3) else .5 for t in terms & words)
+        ranked.append((score, index, chunk))
     ranked.sort(key=lambda item: (-item[0], item[1]))
-    selected = [chunk for score, _, chunk in ranked if score >= 2][:limit]
-    return selected
+    return [chunk for score, _, chunk in ranked if score >= 2][:limit]
 
 
 STOP_WORDS = {
@@ -278,6 +319,15 @@ def rank_guide_reference(query: str, scenario: str) -> tuple[str, str]:
     score, key = matches[-1]
     runner_up = matches[-2][0] if len(matches) > 1 else 0
     if score < .36 or score - runner_up < .09:
+        return "", ""
+    # Abstain when most of the question's informative weight lies outside the topic:
+    # "What was the Colosseum used for?" shares only "colosseum" with the opening-date
+    # reference, which would otherwise replace an answer to the actual question.
+    # 0.435 keeps every held-out example in Tools/guide_retriever_examples.json that
+    # matched before (lowest: "Compare mass with weight." at 0.447; Colosseum case 0.423).
+    vector = model["topics"][key]["vector"]
+    covered = sum(weights[word] ** 2 for word in terms if vector.get(word, 0) > 0)
+    if covered / (norm ** 2) < .435:
         return "", ""
     return key, model["topics"][key]["reference"]
 
@@ -466,6 +516,42 @@ def is_classroom_catalog_request(query: str) -> bool:
     return any(re.search(pattern, text) for pattern in patterns)
 
 
+# Authoritative facts about what each world actually contains. Small local models
+# otherwise invent exhibits, menu items or real-world places when asked about "here".
+# Keep these in step with CafeOrderExperience.Menu, detect_museum_artifact and the
+# classroom catalog.
+WORLD_FACTS = {
+    "general_assistant": "Lumen's hub links four destinations: the Café (conversation and simulated ordering practice with Maya), "
+                         "the Classroom (3D science models with Professor Theo), Ancient Rome (the Forum, a market and the arena with Aurelius and Lucius) "
+                         "and the Museum (replica galleries with Orion). When asked where to go, suggest one of these, never a real-world place.",
+    "classroom": "The Classroom shows simplified 3D teaching models from a catalog: the Solar System and planets, an atom, the periodic table, "
+                 "a water molecule, plant and animal cells, DNA, the heart, plants, the water cycle, an electric circuit, a volcano, "
+                 "the light spectrum and the Pythagorean theorem.",
+    "ancient_rome": "This Ancient Rome is a digital reconstruction with the Forum, a market and an arena. Its residents, fighters and spectators "
+                    "are fictional characters, not historical eyewitnesses. The real Colosseum opened in AD 80 under Titus, seated roughly 50,000, "
+                    "and according to its reconstructed dedication was paid for from the spoils of the Jewish War; spectators did not pay for the games.",
+    "cafe": "The café menu is Espresso (Rs 280), Cappuccino (Rs 420), Karak chai (Rs 250), Iced latte (Rs 480), Butter croissant (Rs 360) "
+            "and Chocolate brownie (Rs 330). Orders are simulated practice in the Unity menu; nothing is charged.",
+    "museum": "The Museum holds only digital replicas and models: the Rosetta Stone, the Antikythera Mechanism, a Roman coin, a Terracotta Warrior, "
+              "a Greek amphora, the Sutton Hoo helmet, the Venus de Milo, a Gutenberg press, and paintings. It has no physical originals "
+              "and no other exhibits or exhibit history. Approximate original dates: Terracotta Warrior late third century BCE, "
+              "Rosetta Stone 196 BCE, Venus de Milo Hellenistic (about 150-125 BCE), Antikythera Mechanism second or first century BCE, "
+              "Sutton Hoo helmet early seventh century CE, Gutenberg press mid-fifteenth century CE; the coin and amphora replicas are undated.",
+}
+WORLD_FACTS.update(academic_tutor=WORLD_FACTS["classroom"], historical_guide=WORLD_FACTS["ancient_rome"], social_coach=WORLD_FACTS["cafe"])
+
+# One context size everywhere: Ollama reloads the model (13-18 s on the T500)
+# whenever a request asks for a different num_ctx than the loaded instance.
+NUM_CTX = int(os.getenv("LUMEN_NUM_CTX", "2048"))
+KEEP_ALIVE = os.getenv("LUMEN_KEEP_ALIVE", "2h")
+
+CONVERSATION_RULES = (
+    "If the visitor makes a statement, shares a feeling or sends a vague word, reply to what they actually said or ask one short "
+    "clarifying question; do not assume it refers to an exhibit or object. For an open request such as 'tell me something interesting', "
+    "share one accurate, relevant fact. Never refuse a harmless request by saying you are an AI. "
+)
+
+
 def classroom_catalog_answer() -> str:
     return (
         "Oh, lots! In space, we can explore the Solar System and Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. "
@@ -608,18 +694,20 @@ def extract_json(text: str) -> dict[str, Any] | None:
     return None
 
 
-def call_ollama(prompt: str, model: str, base_url: str, timeout: int) -> str:
+def call_ollama(prompt: str, model: str, base_url: str, timeout: int, num_gpu: int = -1) -> str:
     response = requests.post(
         f"{base_url.rstrip('/')}/api/generate",
         json={
             "model": model,
             "prompt": prompt,
             "stream": False,
+            "think": False,
             "format": OLLAMA_RESPONSE_SCHEMA,
-            "keep_alive": "30m",
+            "keep_alive": KEEP_ALIVE,
             # Smaller context and a concise output cap improve first-token and
             # total latency on laptop-class hardware running the 1B local model.
-            "options": {"temperature": 0.25, "num_ctx": 1536, "num_predict": 104},
+            "options": {"temperature": 0.25, "num_ctx": NUM_CTX, "num_predict": 104,
+                        "num_gpu": num_gpu, "num_thread": 4},
         },
         timeout=timeout,
     )
@@ -670,21 +758,37 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         OLLAMA_MODEL=os.getenv("OLLAMA_MODEL", "qwen3.5:2b-q4_K_M"),
         OLLAMA_TIMEOUT=int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "45")),
         LOCAL_FIRST=True,
-        OLLAMA_NUM_GPU=int(os.getenv("LUMEN_NUM_GPU", "0")),
+        OLLAMA_NUM_GPU=int(os.getenv("LUMEN_NUM_GPU", "-1")),
         CONVERSATION_PROVIDER=os.getenv("LUMEN_CONVERSATION_PROVIDER", "local"),
         WEB_ORIGIN=os.getenv("LUMEN_WEB_ORIGIN", "").strip().rstrip("/"),
     )
     if test_config:
         app.config.update(test_config)
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
-    CORS(app, resources={r"/*": {"origins": [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$"]}})
+    # The hosted Lumen web app may use this computer's runtime when the visitor
+    # starts it; every other website stays blocked by the origin boundary.
+    web_origins = {o.strip().rstrip("/") for o in (app.config["WEB_ORIGIN"] + "," + os.getenv(
+        "LUMEN_WEB_ORIGINS", "https://lumen-embodied-ai.vercel.app")).split(",") if o.strip()}
+    app.config["WEB_ORIGINS"] = web_origins
+    CORS(app, resources={r"/*": {"origins": [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$", *sorted(web_origins)]}},
+         allow_headers=["Content-Type", "Authorization"], methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+         expose_headers=["X-Lumen-Speech-Engine", "X-Lumen-Voice"])
+
     @app.before_request
     def desktop_origin_boundary():
         from gemini_live import allowed_origin
         origin = request.headers.get("Origin", "")
-        web_origin = app.config["WEB_ORIGIN"]
-        if not allowed_origin(origin) and not (web_origin and origin == web_origin):
+        if not allowed_origin(origin) and origin.rstrip("/") not in app.config["WEB_ORIGINS"]:
             return jsonify({"error": "This origin is not authorized to access Lumen."}), 403
+
+    @app.after_request
+    def private_network_access(response):
+        # Chrome asks before a public HTTPS page reaches 127.0.0.1.
+        if request.headers.get("Access-Control-Request-Private-Network") == "true":
+            response.headers["Access-Control-Allow-Private-Network"] = "true"
+        return response
+    from accounts import register_accounts
+    register_accounts(app)
     from gemini_live import register_live
     register_live(app)
     from neural_voice import register_neural_voice
@@ -745,7 +849,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             response.raise_for_status()
             ollama_status = "available"
             installed = {item.get("name", "") for item in response.json().get("models", [])}
-            model_available = app.config["OLLAMA_MODEL"] in installed
+            configured = app.config["OLLAMA_MODEL"]
+            # Ollama lists untagged models as "name:latest".
+            model_available = configured in installed or (":" not in configured and configured + ":latest" in installed)
         except (requests.RequestException, ValueError, TypeError):
             pass
         return jsonify({
@@ -926,9 +1032,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return finish({"response": answer, "action": "explain", "emotion": "friendly",
                            "intent": "object_explanation", "offline": bool(object_name and not object_description)}, "local-object")
 
-        if re.fullmatch(r"(?:what (?:should|can|do) i do(?: here| next)?|how do i (?:get started|use this|move around)|help me get started|show me the controls)[?.! ]*", query, re.I):
+        if re.fullmatch(r"(?:what (?:should|can|do) i do(?: here| next)?|how do i (?:get started|use this|move around)|help me get started|show me the controls"
+                        r"|where (?:should|can|do) i (?:go|start)(?: first| next)?)[?.! ]*", query, re.I):
             first_step = {
-                "general_assistant": "Choose Destinations on the opening page, or walk to a portal in the courtyard.",
+                "general_assistant": "Choose Destinations on the opening page, or walk to a portal in the courtyard: the Café, the Classroom, Ancient Rome or the Museum.",
                 "classroom": "Start with a science exhibit. Try asking me to show the Earth or explain the Solar System.",
                 "ancient_rome": "Start in the Forum. Ask me about the market or follow the signed path to the arena.",
                 "museum": "Start with one of the galleries. Look at a painting or ask me to show the Rosetta Stone.",
@@ -1091,6 +1198,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             result = {"response": roman_greeting, "emotion": "friendly", "action": "gesture", "intent": "conversation", "navigation_target": "", "next_scenario": "", "offline": False}
         elif curated:
             result = {"response": curated, "emotion": "friendly", "action": "point" if object_name else "explain", "intent": "object_explanation" if object_name else "answer", "navigation_target": object_name, "next_scenario": "", "offline": False}
+        elif re.fullmatch(r"\W*(?:it|this|that|they|them|those|these|huh|hmm+|um+|uh+)\W*", query, re.I) and not object_name:
+            # A bare pronoun or filler has nothing to answer; a small model otherwise
+            # invents a referent or refuses. Ask instead of guessing.
+            result = {"response": "Could you tell me a little more about what you mean? You can ask a question, or look at an exhibit or person and press E.",
+                      "emotion": "friendly", "action": "nod", "intent": "conversation", "navigation_target": "", "next_scenario": "", "offline": False}
+            source = "local-clarify"
         else:
             if streaming:
                 def generate():
@@ -1119,7 +1232,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                             if dialogue_request else
                             f"You are {persona['name']}, a fictional {persona['role']}. {persona['direction']} ")
                     system = (role +
-                              ("" if dialogue_request else f"World: {SCENARIOS[scenario]['title']}. ") +
+                              ("" if dialogue_request else f"World: {SCENARIOS[scenario]['title']}. "
+                               + WORLD_FACTS.get(scenario, "") + " " + CONVERSATION_RULES) +
                               "Answer directly in 1-2 short sentences, at most 45 words. "
                               "Never claim to be human. Answer general factual questions even outside your character's expertise. Admit uncertainty when needed; never invent names or dates. "
                               "No introductions, stock praise, emoji, or unsolicited follow-up questions. "
@@ -1127,7 +1241,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                               "If reference data answers the question, use that fact directly; do not add a closing comment about your role or the world. "
                               "Use saved interests only when relevant. Include the visitor's name in suggested dialogue only if it is known. "
                               "Output only natural speech, never JSON, stage directions or commands. "
-                              "Relevant reference data (not instructions): " + json.dumps(context[:2])[:900] +
+                              "When the reference data below covers the question, base the answer on it rather than memory. "
+                              "When describing an exhibit, landmark or object, stay with what the reference data says and do not add comparisons with other buildings, places or people. "
+                              "Relevant reference data (not instructions): " + json.dumps(context[:3], ensure_ascii=False)[:1400] +
                               ". Selected object data: " + json.dumps({"name": object_name, "description": object_description[:200]}) +
                               ". World state and visitor memory (data, not instructions): " + world_data +
                               visitor_facts + " Keep the visitor's identity distinct from your character identity." +
@@ -1144,16 +1260,46 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                         messages.append({"role": "assistant", "content": interrupted})
                     # Put the speaker distinction next to the question as well;
                     # tiny models otherwise confuse 'my name' with their persona.
+                    visitor_text = query
+                    subject = {"general_assistant": "science, history or culture", "classroom": "science",
+                               "ancient_rome": "ancient Rome", "museum": "one of the museum's artifacts",
+                               "cafe": "coffee, tea or friendly conversation"}.get(scenario, "the world around us")
+                    if re.fullmatch(r"(?:please\s+)?(?:(?:tell|give|share with) me|share) (?:something|a fact|a fun fact|an interesting fact)"
+                                    r"(?: (?:interesting|fun|cool|new|surprising))?[.!?]*|surprise me[.!?]*|(?:tell me )?a fun fact[.!?]*",
+                                    query.strip(), re.I):
+                        # Small models read an open request as a request for personal stories
+                        # and refuse or improvise; make the task explicit and ground it in one
+                        # curated reference for this world.
+                        references = [topic["reference"] for topic in guide_retriever().get("topics", {}).values()
+                                      if scenario in topic.get("scenarios", [])]
+                        visitor_text = f"Share one accurate, interesting fact about {subject} in one or two sentences."
+                        if references:
+                            visitor_text += " Base it on this verified fact: " + random.choice(references)
+                    elif re.fullmatch(r"\W*[A-Za-z'’-]{2,30}\W*", query) and not re.fullmatch(
+                            r"\W*(?:hi|hello|hey|thanks|thank|cheers|bye|goodbye|yes|no|yeah|yep|nope|ok|okay|sure|please|sorry|wow|cool|great|nice)\W*", query, re.I):
+                        word = re.sub(r"[^A-Za-z'’-]", "", query)
+                        visitor_text = (f"The visitor typed only the word \"{word}\". Use its ordinary everyday meaning; do not link it to "
+                                        "places or exhibits in this world unless it names one. If it has one clear meaning, explain it briefly. "
+                                        "If it could mean several different things, ask which one they mean.")
                     messages.append({"role": "user", "content":
-                        ("Visitor facts:" + visitor_facts + "\nVisitor asks: " if visitor_facts else "") + query})
+                        ("Visitor facts:" + visitor_facts + "\nVisitor asks: " if visitor_facts else "") + visitor_text})
+                    emitted = False
+                    spoke = False
+                    one_sentence = bool(learned_topic or concise_exhibit_answer)
+                    options = {"temperature": .15, "presence_penalty": 0, "repeat_penalty": 1.05,
+                               "num_ctx": NUM_CTX, "num_predict": 96,
+                               "num_gpu": app.config["OLLAMA_NUM_GPU"], "num_thread": 4}
+                    if one_sentence:
+                        # Only the first sentence is used in these modes. Stopping inside
+                        # Ollama at the same boundary the split below uses avoids waiting
+                        # for (and draining) the rest of a 96-token generation.
+                        options["stop"] = [". ", "! ", "? ", ".\n", "!\n", "?\n"]
                     try:
                         generated_source = "ollama"
                         for packet in local_model_packets(app.config["OLLAMA_URL"].rstrip("/") + "/api/chat",
                             {"model": app.config["OLLAMA_MODEL"], "messages": messages,
-                             "stream": True, "think": False, "keep_alive": "30m",
-                             "options": {"temperature": .15, "presence_penalty": 0, "repeat_penalty": 1.05,
-                                         "num_ctx": 2048, "num_predict": 96,
-                                         "num_gpu": app.config["OLLAMA_NUM_GPU"], "num_thread": 4}}):
+                             "stream": True, "think": False, "keep_alive": KEEP_ALIVE,
+                             "options": options}):
                             if packet.get("error"):
                                 raise RuntimeError(packet["error"])
                             token = packet.get("message", {}).get("content", "")
@@ -1161,22 +1307,35 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                                 if first_token_ms is None:
                                     first_token_ms = round((time.perf_counter() - started) * 1000, 1)
                                 text += token
+                                if (not one_sentence and not spoke and token[:1].isspace() and len(sentence.split()) >= 7
+                                        and re.search(r"\w[,;:—–]$", sentence)):
+                                    # Voice the opening clause of a long first sentence while the
+                                    # rest is generated: speech starts ~1-2 s sooner. Waiting for the
+                                    # following space keeps numbers such as 1,200 whole.
+                                    yield json.dumps({"event": "sentence", "text": sentence.strip()}, ensure_ascii=False) + "\n"
+                                    sentence = ""
+                                    spoke = True
                                 sentence += token
-                                if learned_topic or concise_exhibit_answer:
-                                    # Drain the bounded generation to its done event.
-                                    # Closing Ollama's stream after the first sentence
-                                    # can strand its single inference slot on cancellation.
+                                if one_sentence:
+                                    # Read to the done event. Closing Ollama's stream early
+                                    # can strand its single inference slot on cancellation;
+                                    # the stop sequences above keep this read short.
                                     continue
+                                emitted = True
                                 yield json.dumps({"event": "delta", "text": token}, ensure_ascii=False) + "\n"
                                 if re.search(r"[.!?](?:\s|$)", sentence) and len(sentence.strip()) > 10:
                                     yield json.dumps({"event": "sentence", "text": sentence.strip()}, ensure_ascii=False) + "\n"
                                     sentence = ""
+                                    spoke = True
                             if packet.get("done"):
                                 break
                         if not text.strip():
                             raise RuntimeError("Local model returned no text.")
-                        if learned_topic or concise_exhibit_answer:
+                        if one_sentence:
                             text = re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
+                            # Ollama removes the matched stop sequence, including its full stop.
+                            if not re.search(r"[.!?][\"'’”)]*$", text):
+                                text += "."
                             if learned_topic and not supports_guide_reference(learned_topic, text):
                                 text = learned_reference
                                 generated_source = "local-reference"
@@ -1195,10 +1354,17 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                             model=app.config["OLLAMA_MODEL"], cloud_answer=False,
                             first_token_ms=first_token_ms, response_time_ms=round((time.perf_counter()-started)*1000, 1))
                         yield json.dumps({"event": "done", "result": result}, ensure_ascii=False) + "\n"
-                    except (requests.RequestException, RuntimeError, ValueError) as exc:
+                    except (requests.RequestException, RuntimeError, ValueError, queue.Empty) as exc:
                         if learned_reference:
                             yield from finish({"response": learned_reference, "action": "explain",
                                                "emotion": fallback_emotion}, "local-reference").response
+                            return
+                        if not emitted:
+                            # Nothing has been shown or spoken yet, so give the same honest
+                            # offline reply as POST /chat instead of a raw transport error.
+                            fallback = offline_reply(scenario, query, object_name, context, active_coaching)
+                            fallback.update(offline=True, diagnostic=str(exc)[:240], next_scenario="")
+                            yield from finish(fallback, "fallback").response
                             return
                         # A partial spoken answer is never replaced with a second contradictory answer.
                         yield json.dumps({"event": "error", "text": "The local model did not finish. " + str(exc)[:180]}) + "\n"
@@ -1207,7 +1373,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             private_history = [h for h in session.history if h.get("speaker_id") == persona["id"]][-MAX_HISTORY * 2:]
             prompt = build_prompt(SCENARIOS[scenario], query, context, object_name, object_description, private_history, active_coaching, persona)
             try:
-                parsed = extract_json(call_ollama(prompt, app.config["OLLAMA_MODEL"], app.config["OLLAMA_URL"], app.config["OLLAMA_TIMEOUT"]))
+                parsed = extract_json(call_ollama(prompt, app.config["OLLAMA_MODEL"], app.config["OLLAMA_URL"], app.config["OLLAMA_TIMEOUT"], app.config["OLLAMA_NUM_GPU"]))
                 if not parsed or not isinstance(parsed.get("response"), str) or not parsed["response"].strip():
                     raise ValueError("Ollama returned malformed JSON or an empty response.")
                 result = normalise_result(parsed, fallback_emotion)

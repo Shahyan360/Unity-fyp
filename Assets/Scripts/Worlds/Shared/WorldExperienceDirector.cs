@@ -25,6 +25,8 @@ public sealed class WorldExperienceDirector : MonoBehaviour
     private TMP_Text targetText;
     private TMP_Text interactionHint;
     private UnityEngine.UI.Button talkButton;
+    private TMP_Text talkLabel;
+    private ObjectMetadata nameplateTarget;
     private ObjectMetadata talkTarget;
     private GameObject worldChatPanel;
     private TMP_Text worldChatToggle;
@@ -590,6 +592,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         chatManager = FindAnyObjectByType<ChatUIManager>();
         canvas = CreateCanvas("WorldExperienceHUD", 190);
         Transform root = canvas.transform;
+        LumenAccount.Record("visit", ScenarioRuntimeManager.GetScenarioForScene(sceneName));
         if (chatManager != null) chatManager.HideLegacyPresentation();
         CreateRuntimeChat(root);
         Image bar = CreateImage(root, "WorldNavigationBar", new Color(0.035f, 0.055f, 0.09f, 0.88f), true);
@@ -608,9 +611,21 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             new Vector2(0.06f, 0.33f), new Vector2(0.94f, 0.72f), TextAlignmentOptions.Left);
         interactionHint = CreateText(interaction.transform, "InteractionHint", "Look at an exhibit and ask ‘What is this?’", 12, Muted, FontStyles.Normal,
             new Vector2(0.06f, 0.02f), new Vector2(0.94f, 0.33f), TextAlignmentOptions.Left);
-        talkButton = CreateButton(root, "TalkAbovePerson", "Talk  ·  E", new Color(.45f, .83f, .76f), Vector2.one * .5f, Vector2.one * .5f, true);
+        // A floating nameplate above the person: name, role and how to talk.
+        talkButton = CreateButton(root, "TalkAbovePerson", "Talk  ·  E", new Color(.035f, .055f, .085f, .9f), Vector2.one * .5f, Vector2.one * .5f, true);
         var talkRect = (RectTransform)talkButton.transform;
-        talkRect.sizeDelta = new Vector2(116f, 34f);
+        talkRect.sizeDelta = new Vector2(230f, 58f);
+        talkRect.pivot = new Vector2(.5f, 0f);
+        talkLabel = talkButton.GetComponentInChildren<TMP_Text>();
+        talkLabel.richText = true;
+        talkLabel.color = Paper;
+        talkLabel.fontStyle = FontStyles.Normal;
+        talkLabel.enableAutoSizing = true;
+        talkLabel.fontSizeMin = 10f;
+        talkLabel.fontSizeMax = 15f;
+        var accentBar = CreateImage(talkButton.transform, "NameplateAccent", new Color(.45f, .83f, .76f), false);
+        accentBar.raycastTarget = false;
+        Rect(accentBar.rectTransform, new Vector2(.06f, 0f), new Vector2(.94f, .045f), Vector2.zero, Vector2.zero);
         talkButton.onClick.AddListener(() => InteractWith(talkTarget));
         talkButton.gameObject.SetActive(false);
 
@@ -656,7 +671,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (responseHandler == null) responseHandler = services.AddComponent<AgentResponseHandler>();
 
         Image panel = CreateImage(root, "LocalGuideChat", new Color(0.045f, 0.067f, 0.095f, 0.94f), true);
-        Rect(panel.rectTransform, new Vector2(0.53f, 0.17f), new Vector2(0.975f, 0.86f), Vector2.zero, Vector2.zero);
+        Rect(panel.rectTransform, new Vector2(0.53f, 0.17f), new Vector2(0.975f, 0.852f), Vector2.zero, Vector2.zero);
         CreateText(panel.transform, "ChatEyebrow", "YOUR COMPANION", 12, new Color(0.56f, 0.87f, 0.77f), FontStyles.Bold,
             new Vector2(0.06f, 0.935f), new Vector2(0.94f, 0.995f), TextAlignmentOptions.Left);
         string scene = SceneManager.GetActiveScene().name;
@@ -784,6 +799,15 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (interact && !typingIntoChat) InteractWith(target);
     }
 
+    private static string NameplateRole(ObjectMetadata target)
+    {
+        if (target.category == "AI companion") return "Your guide";
+        var role = System.Text.RegularExpressions.Regex.Match(target.descriptionSummary ?? "", @"is a fictional ([^.]{2,40}?) in ");
+        if (!role.Success) return "Resident";
+        string text = role.Groups[1].Value.Trim();
+        return char.ToUpperInvariant(text[0]) + text.Substring(1);
+    }
+
     private static bool IsConversationTarget(ObjectMetadata target) => target != null
         && (target.category == "Person" || target.category == "AI companion");
 
@@ -825,6 +849,12 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         talkButton.gameObject.SetActive(visible);
         if (!visible) return;
         talkTarget = target;
+        if (talkLabel != null && nameplateTarget != target)
+        {
+            nameplateTarget = target;
+            talkLabel.text = "<b>" + target.GetDisplayName() + "</b>\n<size=78%><color=#9DB1B6>" + NameplateRole(target)
+                + "</color>   <color=#73D4C2>Talk  ·  E</color></size>";
+        }
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, screen, null, out Vector2 position))
             ((RectTransform)talkButton.transform).anchoredPosition = position;
     }

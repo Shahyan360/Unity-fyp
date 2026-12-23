@@ -53,21 +53,105 @@ public sealed class SpeechOutputController : MonoBehaviour
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if(string.IsNullOrWhiteSpace(text))return;
         RecentSpokenText=(RecentSpokenText+" "+text).Trim();if(RecentSpokenText.Length>1200)RecentSpokenText=RecentSpokenText.Substring(RecentSpokenText.Length-1200);
-        queue.Enqueue(new QueuedSpeech{text=text,voice=voice,label=label,character=character,rate=rate,pitch=pitch});
+        // The Windows fallback voice starts a process per item, so only neural speech is chunked.
+        foreach(var part in neuralReady?SpeechChunks(text):new System.Collections.Generic.List<string>{text})
+            queue.Enqueue(new QueuedSpeech{text=part,voice=voice,label=label,character=character,rate=rate,pitch=pitch});
         if(queueRoutine==null)queueRoutine=StartCoroutine(PlayQueue());
 #endif
     }
+    /// <summary>Splits long replies at sentence and clause boundaries so the first words
+    /// are voiced after a short synthesis while the rest is prepared during playback.</summary>
+    public static System.Collections.Generic.List<string> SpeechChunks(string text,int minimumWords=6,int splitAboveWords=12)
+    {
+        var chunks=new System.Collections.Generic.List<string>();
+        foreach(var sentence in System.Text.RegularExpressions.Regex.Split(text.Trim(),@"(?<=[.!?])\s+"))
+        {
+            if(string.IsNullOrWhiteSpace(sentence))continue;
+            if(sentence.Split(' ').Length<=splitAboveWords){chunks.Add(sentence.Trim());continue;}
+            var current=new StringBuilder();
+            foreach(var clause in System.Text.RegularExpressions.Regex.Split(sentence,@"(?<=[,;:\u2014])\s+"))
+            {
+                if(current.Length>0)current.Append(' ');
+                current.Append(clause.Trim());
+                if(current.ToString().Split(' ').Length>=minimumWords){chunks.Add(current.ToString());current.Clear();}
+            }
+            if(current.Length>0)
+            {
+                // Never leave a tiny trailing fragment on its own.
+                if(chunks.Count>0&&current.ToString().Split(' ').Length<3)chunks[chunks.Count-1]+=" "+current;
+                else chunks.Add(current.ToString());
+            }
+        }
+        if(chunks.Count==0)chunks.Add(text.Trim());
+        // Merge neighbours that are short together: fewer requests, same quick start.
+        var merged=new System.Collections.Generic.List<string>();
+        foreach(var chunk in chunks)
+        {
+            if(merged.Count>0&&merged[merged.Count-1].Split(' ').Length+chunk.Split(' ').Length<=splitAboveWords)
+                merged[merged.Count-1]+=" "+chunk;
+            else merged.Add(chunk);
+        }
+        return merged;
+    }
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+    // The next queued sentence is synthesised while the current one plays, so a
+    // streamed answer is spoken without a pause between sentences.
+    private UnityWebRequest prefetchRequest;
+    private QueuedSpeech prefetchItem;
     private IEnumerator PlayQueue()
     {
-        while(queue.Count>0)
+        if(!neuralConfigKnown)yield return RefreshSpeechConfig();
+        while(queue.Count>0||prefetchRequest!=null)
         {
-            var item=queue.Dequeue();activeCharacter=item.character;speaker.pitch=item.pitch;
+            QueuedSpeech item;UnityWebRequest request;
+            if(prefetchRequest!=null){item=prefetchItem;request=prefetchRequest;prefetchRequest=null;}
+            else{item=queue.Dequeue();request=neuralReady?BeginNeural(item.text,item.voice,item.label,item.character):null;}
+            activeCharacter=item.character;speaker.pitch=item.pitch;
             if(liveCaption!=null)liveCaption.text=item.label.ToUpperInvariant()+"  /  SPEAKING";
             clearAt=Time.unscaledTime+captionSeconds;
-            yield return SynthesizeAndPlay(item.text,item.voice,item.rate,item.label);
+            bool played=false;
+            if(request!=null)
+            {
+                synthesisRequest=request;PlaybackStage="Local neural synthesis";
+                while(!request.isDone){Prefetch();yield return null;}
+                synthesisRequest=null;
+                if(request.result==UnityWebRequest.Result.Success)
+                {
+                    activeClip=DownloadHandlerAudioClip.GetContent(request);
+                    speaker.clip=activeClip;speaker.pitch=1f;speaker.Play();
+                    if(activeCharacter!=null)activeCharacter.BeginSpeech(speaker);
+                    LastSpeechEngine=request.GetResponseHeader("X-Lumen-Speech-Engine")??"piper";
+                    PlaybackStage="Playing local neural voice";played=true;
+                    while(speaker.isPlaying){Prefetch();yield return null;}
+                    if(activeCharacter!=null)activeCharacter.EndSpeech();
+                    speaker.clip=null;Destroy(activeClip);activeClip=null;activeCharacter=null;
+                }
+                request.Dispose();
+            }
+            if(!played)yield return SynthesizeAndPlay(item.text,item.voice,item.rate,item.label,request==null);
         }
         queueRoutine=null;
+    }
+    private void Prefetch()
+    {
+        if(prefetchRequest!=null||queue.Count==0||!neuralReady)return;
+        prefetchItem=queue.Dequeue();
+        prefetchRequest=BeginNeural(prefetchItem.text,prefetchItem.voice,prefetchItem.label,prefetchItem.character);
+    }
+    private UnityWebRequest BeginNeural(string text,string voiceName,string speakerLabel,AgentAnimator character)
+    {
+        var identity=character!=null?character.GetComponent<ScenarioCharacterIdentity>():null;
+        string voice=identity!=null?identity.NeuralSpeakerLabel:(voiceName??"").Contains("Zira")?"p229":"p226";
+        var client=FindAnyObjectByType<AIClient>();
+        var request=UnityWebRequestMultimedia.GetAudioClip((client!=null?client.BackendUrl:"http://127.0.0.1:5000")+"/speech/synthesize",AudioType.WAV);
+        request.method="POST";
+        request.uploadHandler=new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(new NeuralVoiceRequest{
+            text=text,speaker=voice,speaker_id=identity!=null?identity.ConversationId:"",
+            object_name=identity==null?speakerLabel:"",voice_name=identity!=null?identity.CloudVoiceName:""})));
+        request.SetRequestHeader("Content-Type","application/json");
+        request.timeout=speechEngine=="gemini-tts"?40:20;
+        request.SendWebRequest();
+        return request;
     }
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -77,7 +161,9 @@ public sealed class SpeechOutputController : MonoBehaviour
 #endif
     public string PlaybackStage { get; private set; } = "Idle";
     public string LastSpeechEngine { get; private set; } = "";
-    public string ConfiguredSpeechEngine { get; private set; } = "";
+    // Shared across scene loads: every world has its own controller instance.
+    private static string configuredSpeechEngine = "";
+    public string ConfiguredSpeechEngine => configuredSpeechEngine;
     public bool IsSpeechPending => speechRoutine != null || queueRoutine != null;
     public void SetVoiceMuted(bool muted)
     {
@@ -138,6 +224,14 @@ public sealed class SpeechOutputController : MonoBehaviour
         StopCurrentSpeech();
         activeCharacter = character;
         speaker.pitch = Mathf.Clamp(pitch, 0.9f, 1.1f);
+        if (neuralReady)
+        {
+            // Neural voices: clause chunks with prefetch start speaking sooner.
+            foreach (var part in SpeechChunks(text))
+                queue.Enqueue(new QueuedSpeech{text=part,voice=voiceName,label=speakerLabel,character=character,rate=Mathf.Clamp(rate,-5,5),pitch=Mathf.Clamp(pitch,0.9f,1.1f)});
+            queueRoutine = StartCoroutine(PlayQueue());
+            return;
+        }
         speechRoutine = StartCoroutine(SynthesizeAndPlay(text, voiceName, Mathf.Clamp(rate, -5, 5), speakerLabel));
 #elif UNITY_WEBGL && !UNITY_EDITOR
         if (speaker != null && !speaker.mute)
@@ -151,33 +245,51 @@ public sealed class SpeechOutputController : MonoBehaviour
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
     [Serializable] private sealed class NeuralVoiceConfig { public bool ready; public string engine; }
     [Serializable] private sealed class NeuralVoiceRequest { public string text, speaker, speaker_id, object_name, voice_name; }
-    private bool neuralReady;
-    private string speechEngine="piper";
+    // Readiness is shared across scenes. Previously each new world started with
+    // neuralReady=false until its first poll, so a reply spoken right after a
+    // scene change used the slow Windows voice instead of the character's Piper voice.
+    private static bool neuralReady;
+    private static bool neuralConfigKnown;
+    private static int failedConfigPolls;
+    private static string speechEngine="piper";
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSharedSpeechState()
+    {
+        neuralReady=neuralConfigKnown=false;failedConfigPolls=0;speechEngine="piper";configuredSpeechEngine="";
+    }
     private IEnumerator Start()
     {
-        var client=GetComponent<AIClient>();
-        if(client==null)client=FindAnyObjectByType<AIClient>();
         while(enabled)
         {
-            using(var request=UnityWebRequest.Get((client!=null?client.BackendUrl:"http://127.0.0.1:5000")+"/speech/config"))
-            {
-                request.timeout=2;
-                yield return request.SendWebRequest();
-                neuralReady=false;
-                if(request.result==UnityWebRequest.Result.Success)
-                {
-                    NeuralVoiceConfig config=null;
-                    try { config=JsonUtility.FromJson<NeuralVoiceConfig>(request.downloadHandler.text); } catch(Exception) {}
-                    neuralReady=config!=null&&config.ready;
-                    if(config!=null)speechEngine=ConfiguredSpeechEngine=config.engine??"piper";
-                }
-            }
+            yield return RefreshSpeechConfig();
             yield return new WaitForSecondsRealtime(10);
         }
     }
-    private IEnumerator SynthesizeAndPlay(string text, string voiceName, int rate, string speakerLabel)
+    private IEnumerator RefreshSpeechConfig()
     {
-        if(neuralReady)
+        var client=GetComponent<AIClient>();
+        if(client==null)client=FindAnyObjectByType<AIClient>();
+        using(var request=UnityWebRequest.Get((client!=null?client.BackendUrl:"http://127.0.0.1:5000")+"/speech/config"))
+        {
+            request.timeout=2;
+            yield return request.SendWebRequest();
+            if(request.result==UnityWebRequest.Result.Success)
+            {
+                NeuralVoiceConfig config=null;
+                try { config=JsonUtility.FromJson<NeuralVoiceConfig>(request.downloadHandler.text); } catch(Exception) {}
+                neuralReady=config!=null&&config.ready;
+                if(config!=null)speechEngine=configuredSpeechEngine=config.engine??"piper";
+                neuralConfigKnown=true;failedConfigPolls=0;
+            }
+            // One slow poll while the backend is busy must not switch replies to the
+            // Windows voice. A failed synthesis request below still falls back at once.
+            else if(++failedConfigPolls>=2)neuralReady=false;
+        }
+    }
+    private IEnumerator SynthesizeAndPlay(string text, string voiceName, int rate, string speakerLabel, bool allowNeural = true)
+    {
+        if(!neuralConfigKnown)yield return RefreshSpeechConfig();
+        if(neuralReady&&allowNeural)
         {
             var identity=activeCharacter!=null?activeCharacter.GetComponent<ScenarioCharacterIdentity>():null;
             string voice=identity!=null?identity.NeuralSpeakerLabel:(voiceName??"").Contains("Zira")?"p229":"p226";
@@ -315,6 +427,11 @@ public sealed class SpeechOutputController : MonoBehaviour
 
     private void StopCurrentSpeech()
     {
+        if(prefetchRequest!=null)
+        {
+            var pending=prefetchRequest;prefetchRequest=null;
+            try{pending.Abort();pending.Dispose();}catch(ObjectDisposedException){}
+        }
         if(synthesisRequest!=null)
         {
             var pending=synthesisRequest;synthesisRequest=null;

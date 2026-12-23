@@ -20,6 +20,7 @@ public sealed class RomanCityVisualUpgrade : MonoBehaviour
         AddStreetGreenery();
         RomanArenaPerformance.Install();
         gameObject.AddComponent<RomanVisitorAccess>();
+        RomanAtmosphere.Install(transform);
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor=new Color(.60f,.67f,.73f);
         RenderSettings.ambientEquatorColor=new Color(.56f,.49f,.39f);
@@ -40,6 +41,7 @@ public sealed class RomanCityVisualUpgrade : MonoBehaviour
         }
         GameObject prefab=Resources.Load<GameObject>("LumenCollection/RomanMarketStall");
         if(prefab==null){Debug.LogWarning("Full-sized Roman market stall prefab is missing");yield break;}
+        string[] merchants={"Gaius","Publius","Marcia","Decimus"};int merchantIndex=0;
         foreach(Vector3 requested in new[]{new Vector3(-7f,0f,-23f),new Vector3(7f,0f,-23f),new Vector3(-20f,0f,5f),new Vector3(20f,0f,5f)})
         {
             Vector3 position=requested;
@@ -55,7 +57,7 @@ public sealed class RomanCityVisualUpgrade : MonoBehaviour
             NavMeshObstacle obstacle=stall.AddComponent<NavMeshObstacle>();obstacle.carving=true;
             obstacle.shape=NavMeshObstacleShape.Box;obstacle.center=new Vector3(0f,.49f,-.38f);obstacle.size=new Vector3(3.28f,1f,.96f);
             Vector3 merchantPosition=position+Vector3.forward*1.1f;
-            ScenarioPopulation.Spawn(transform,"Merchant "+(requested.x<0?"Gaius":"Publius")+requested.z,merchantPosition,"RomanCitizen","market seller",false,"ancient_rome");
+            ScenarioPopulation.Spawn(transform,merchants[merchantIndex++%merchants.Length]+" the merchant",merchantPosition,"RomanCitizen","market seller",false,"ancient_rome");
         }
     }
 

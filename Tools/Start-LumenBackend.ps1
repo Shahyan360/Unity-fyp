@@ -1,9 +1,18 @@
 param([switch]$CheckOnly, [int]$Port = 5000)
 $ErrorActionPreference = 'Stop'
 $backend = Join-Path (Split-Path -Parent $PSScriptRoot) 'embodied-ai-backend'
-foreach ($setting in @('LUMEN_PYTHON','LUMEN_STT_MODEL','LUMEN_PIPER_HOME')) {
+foreach ($setting in @('LUMEN_PYTHON','LUMEN_STT_MODEL','LUMEN_PIPER_HOME','LUMEN_KOKORO_HOME','LUMEN_VOICE_ENGINE')) {
     if (-not [Environment]::GetEnvironmentVariable($setting,'Process')) {
         [Environment]::SetEnvironmentVariable($setting,[Environment]::GetEnvironmentVariable($setting,'User'),'Process')
+    }
+}
+# Prefer the self-contained runtime (Python 3.12 + Kokoro + GPU ONNX Runtime) when installed.
+$runtime = 'D:\LumenTools\LumenRuntime\Scripts\python.exe'
+if (-not $env:LUMEN_PYTHON -and (Test-Path -LiteralPath $runtime)) { $env:LUMEN_PYTHON = $runtime }
+elseif ($env:LUMEN_PYTHON -like '*\VoiceRuntime\*' -and (Test-Path -LiteralPath $runtime)) { $env:LUMEN_PYTHON = $runtime }
+if (-not $env:LUMEN_KOKORO_HOME) {
+    foreach ($candidate in @((Join-Path (Split-Path -Parent $PSScriptRoot) 'Runtime\Kokoro'), 'D:\LumenModels\kokoro')) {
+        if (Test-Path -LiteralPath (Join-Path $candidate 'voices-v1.0.bin')) { $env:LUMEN_KOKORO_HOME = $candidate; break }
     }
 }
 $python = if ($env:LUMEN_PYTHON) { $env:LUMEN_PYTHON } else { Join-Path $backend '.venv\Scripts\python.exe' }
@@ -35,18 +44,28 @@ if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyCon
 $previousPort = $env:FLASK_PORT
 try {
     $env:FLASK_PORT = [string]$Port
-    if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = 'qwen3.5:2b-q4_K_M' }
     if ($env:LUMEN_CONVERSATION_PROVIDER -ne 'gemini') {
         if (-not $env:OLLAMA_BASE_URL) {
             & (Join-Path $PSScriptRoot 'Start-LumenOllama.ps1')
             $env:OLLAMA_BASE_URL = 'http://127.0.0.1:11435'
             if (-not $env:LUMEN_NUM_GPU) { $env:LUMEN_NUM_GPU = '-1' }
         }
+        if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = & (Join-Path $PSScriptRoot 'Ensure-LumenTextModel.ps1') -Address $env:OLLAMA_BASE_URL }
+        Write-Host "Local model: $env:OLLAMA_MODEL"
         $address = if ($env:OLLAMA_BASE_URL) { $env:OLLAMA_BASE_URL } else { 'http://127.0.0.1:11434' }
-        $warmup = @{model=$env:OLLAMA_MODEL; messages=@(@{role='user';content='Reply with the single word Ready.'}); stream=$false; keep_alive='30m'; think=$false; options=@{num_ctx=2048;num_predict=12;num_gpu=[int]$env:LUMEN_NUM_GPU;num_thread=4}} | ConvertTo-Json -Depth 5
+        $warmup = @{model=$env:OLLAMA_MODEL; messages=@(@{role='user';content='Reply with the single word Ready.'}); stream=$false; keep_alive='2h'; think=$false; options=@{num_ctx=2048;num_predict=12;num_gpu=[int]$env:LUMEN_NUM_GPU;num_thread=4}} | ConvertTo-Json -Depth 5
         Write-Host "Warming local model $env:OLLAMA_MODEL ..."
-        $warmAnswer = Invoke-RestMethod "$address/api/chat" -Method Post -ContentType 'application/json' -Body $warmup -TimeoutSec 90
-        if ([string]::IsNullOrWhiteSpace($warmAnswer.message.content)) { throw 'The local model loaded but did not produce an answer.' }
+        # A model that cannot load (for example when Windows memory is exhausted) must
+        # not take speech, transcription, curated answers and the honest offline reply
+        # down with it. Start-LumenDemo.ps1 still refuses to present without generation.
+        try {
+            $warmAnswer = Invoke-RestMethod "$address/api/chat" -Method Post -ContentType 'application/json' -Body $warmup -TimeoutSec 90
+            if ([string]::IsNullOrWhiteSpace($warmAnswer.message.content)) { throw 'The local model loaded but did not produce an answer.' }
+        } catch {
+            $reason = if ($_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $_.Exception.Message }
+            Write-Warning "The local model is not ready: $reason"
+            Write-Warning 'Lumen will start with curated answers and local fallback replies. Free memory, then restart this window to enable generated answers.'
+        }
     }
     Write-Host "Starting Lumen backend at http://127.0.0.1:$Port. Keep this window open; Ctrl+C stops it."
     & $python -I (Join-Path $backend 'run_local.py')

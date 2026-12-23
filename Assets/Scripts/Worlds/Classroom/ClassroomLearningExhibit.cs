@@ -99,7 +99,9 @@ public static class ClassroomLearningExhibit
                 int stop=ActiveDescription.IndexOf(". ",System.StringComparison.Ordinal);
                 string shortExplanation=stop>=0?ActiveDescription.Substring(0,stop+1):ActiveDescription;
                 if(shortExplanation.Length>180)shortExplanation=shortExplanation.Substring(0,177)+"...";
-                label.name="ActiveLessonBoard";label.text=topic+"\n"+shortExplanation+"\nSimplified teaching representation; not to scale.";
+                label.name="ActiveLessonBoard";
+                label.richText=true;
+                label.text="<line-height=140%>"+topic+"\n"+shortExplanation+"\nSimplified teaching representation; not to scale.</line-height>";
                 label.rectTransform.sizeDelta=new Vector2(6.6f,1.65f);label.alignment=TextAlignmentOptions.Center;
                 label.textWrappingMode=TextWrappingModes.Normal;label.enableAutoSizing=true;label.fontSizeMin=1.8f;label.fontSizeMax=2.4f;label.overflowMode=TextOverflowModes.Ellipsis;
             }
@@ -408,7 +410,7 @@ public static class ClassroomLearningExhibit
         MakeSphere(exhibit, "Hydrogen atom", h2, Vector3.one * 0.39f, white).isTrigger = true;
         AddBeam(exhibit, "Covalent bond", oxygen, h1, 0.13f, gold);
         AddBeam(exhibit, "Covalent bond", oxygen, h2, 0.13f, gold);
-        AddLabel(exhibit, "H₂O · BENT MOLECULAR SHAPE", new Vector3(0f, 2.12f, 0f));
+        AddLabel(exhibit, "H<sub>2</sub>O · BENT MOLECULAR SHAPE", new Vector3(0f, 2.12f, 0f));
     }
 
     private static void BuildVolcano(Vector3 basePosition)

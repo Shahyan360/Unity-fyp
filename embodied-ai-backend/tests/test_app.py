@@ -244,7 +244,33 @@ def test_local_generation_uses_a_concise_budget(monkeypatch):
     monkeypatch.setattr("app.requests.post", post)
     assert call_ollama("prompt", "llama3.2:1b", "http://127.0.0.1:11434", 30) == "{}"
     assert captured["options"]["num_predict"] == 104
-    assert captured["options"]["num_ctx"] == 1536
+    # Every request must ask for the same context size as the streaming path and
+    # the launcher warmup; a different num_ctx makes Ollama reload the model.
+    from app import NUM_CTX, KEEP_ALIVE
+    assert captured["options"]["num_ctx"] == NUM_CTX == 2048
+    assert captured["keep_alive"] == KEEP_ALIVE
+    assert captured["think"] is False
+    assert captured["options"]["num_gpu"] == -1
+
+
+def test_local_generation_respects_explicit_cpu_mode(monkeypatch):
+    captured = {}
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": "{}"}
+
+    def post(url, json, timeout):
+        captured.update(json)
+        return Response()
+
+    monkeypatch.setattr("app.requests.post", post)
+    call_ollama("prompt", "qwen3.5:2b-q4_K_M", "http://127.0.0.1:11435", 30, 0)
+    assert captured["options"]["num_gpu"] == 0
+    assert captured["think"] is False
 
 
 def test_truncated_model_json_keeps_a_complete_spoken_answer():

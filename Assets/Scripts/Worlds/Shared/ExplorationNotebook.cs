@@ -19,6 +19,7 @@ public static class ExplorationNotebook
         if(string.IsNullOrWhiteSpace(stableName))return;
         Entries data=Read();
         string item=stableName.Trim();if(item.Length>80)item=item.Substring(0,80);
+        LumenAccount.Record("discovery",ScenarioRuntimeManager.GetScenarioForScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name),item);
         if(data.items.Exists(v=>string.Equals(v,item,StringComparison.OrdinalIgnoreCase)))return;
         data.items.Add(item);if(data.items.Count>40)data.items.RemoveAt(0);
         PlayerPrefs.SetString(Key,JsonUtility.ToJson(data));PlayerPrefs.Save();

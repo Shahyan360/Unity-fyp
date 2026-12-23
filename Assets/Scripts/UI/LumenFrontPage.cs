@@ -26,7 +26,15 @@ public sealed class LumenFrontPage : MonoBehaviour
     private readonly List<Button> markers = new List<Button>();
     private Canvas canvas, legacy;
     private CanvasGroup legacyGroup;
-    private GameObject menu, map, chooser, about, settings, help, navigation, footer, reopen, presentationLights;
+    private GameObject menu, map, chooser, about, settings, help, account, navigation, footer, reopen, presentationLights;
+    private static readonly Color Gold = new Color(.96f, .78f, .45f);
+    private static readonly Color Glass = new Color(.03f, .05f, .07f, .86f);
+    private TMP_Text greeting, accountTab, accountTitle, accountMessage, accountSummary;
+    private TMP_InputField nameField, emailField, passwordField;
+    private GameObject signedOutGroup, signedInGroup, nameRow;
+    private Button submitButton;
+    private bool creatingAccount = true, accountBusy;
+    private Coroutine pageTransition;
     private readonly List<(Button button, GameObject page)> tabs = new();
     private TMP_Text destinationTitle, destinationDescription, previewCaption;
     private RawImage preview;
@@ -91,34 +99,42 @@ public sealed class LumenFrontPage : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1440, 900);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        navigation = Panel(root.transform, "Website navigation", new Vector2(0,.915f), Vector2.one, Ink, false);
-        Label(navigation.transform, "Lumen", new Vector2(.035f,.12f), new Vector2(.20f,.88f), 29);
+        navigation = Panel(root.transform, "Website navigation", new Vector2(0,.915f), Vector2.one, new Color(.02f,.035f,.05f,.72f), false);
+        var brand = Label(navigation.transform, "<color=#F5C773>●</color>  Lumen", new Vector2(.035f,.12f), new Vector2(.20f,.88f), 29);
+        brand.fontStyle = FontStyles.Bold; brand.richText = true;
         menu = Panel(root.transform, "Main menu", new Vector2(.025f,.09f), new Vector2(.975f,.895f), Color.clear, false);
-        var introduction = Panel(menu.transform, "Welcome to Lumen", new Vector2(0,.40f), new Vector2(.53f,1), new Color(.025f,.047f,.065f,.97f));
-        Label(introduction.transform, "A SPACE TO LEARN AND EXPLORE", new Vector2(.06f,.82f), new Vector2(.95f,.94f), 14).color = accents[0];
-        Label(introduction.transform, "A question can take\nyou somewhere new.", new Vector2(.06f,.49f), new Vector2(.95f,.82f), 40);
-        Label(introduction.transform, "Explore science, history and everyday conversation with a guide beside you.", new Vector2(.06f,.26f), new Vector2(.91f,.49f), 20);
-        Button(introduction.transform, "CHOOSE ENVIRONMENT", new Vector2(.06f,.07f), new Vector2(.53f,.22f), () => ShowMap(false))
+        var introduction = Panel(menu.transform, "Welcome to Lumen", new Vector2(0,.40f), new Vector2(.53f,1), Glass);
+        var eyebrow = Label(introduction.transform, "EMBODIED AI  ·  LEARN BY TALKING", new Vector2(.06f,.82f), new Vector2(.95f,.94f), 14);
+        eyebrow.color = Gold; eyebrow.characterSpacing = 6; eyebrow.fontStyle = FontStyles.Bold;
+        greeting = Label(introduction.transform, Headline(), new Vector2(.06f,.47f), new Vector2(.95f,.82f), 44);
+        greeting.lineSpacing = -8; greeting.richText = true;
+        var lede = Label(introduction.transform, "Walk ancient Rome, explore a museum, learn science and practise conversation with guides who answer out loud.", new Vector2(.06f,.25f), new Vector2(.91f,.47f), 19);
+        lede.color = new Color(.84f,.86f,.84f);
+        Button(introduction.transform, "START EXPERIENCE", new Vector2(.06f,.07f), new Vector2(.47f,.22f), StartExperience, true)
+            .GetComponentInChildren<TMP_Text>().text = "Meet your guide  →";
+        Button(introduction.transform, "CHOOSE ENVIRONMENT", new Vector2(.49f,.07f), new Vector2(.94f,.22f), () => ShowMap(false))
             .GetComponentInChildren<TMP_Text>().text = "Find your destination";
-        Button(introduction.transform, "START EXPERIENCE", new Vector2(.55f,.07f), new Vector2(.94f,.22f), StartExperience)
-            .GetComponentInChildren<TMP_Text>().text = "Meet your guide";
-        var hostCaption = Panel(menu.transform, "Meet Kai", new Vector2(.66f,.42f), new Vector2(.97f,.53f), Ink);
-        Label(hostCaption.transform, "Kai  /  Your discovery companion", new Vector2(.06f,.05f), new Vector2(.94f,.95f), 17);
-        Label(menu.transform, "FOUR PLACES. YOUR OWN PACE.", new Vector2(.02f,.33f), new Vector2(.75f,.40f), 15);
+        var hostCaption = Panel(menu.transform, "Meet Kai", new Vector2(.66f,.42f), new Vector2(.97f,.53f), Glass);
+        var host = Label(hostCaption.transform, "<b>Kai</b>\n<size=14><color=#C9CFD2>Your discovery companion  ·  ready to talk</color></size>", new Vector2(.07f,.05f), new Vector2(.94f,.95f), 19);
+        host.richText = true;
+        var places = Label(menu.transform, "FOUR PLACES. YOUR OWN PACE.", new Vector2(.02f,.33f), new Vector2(.75f,.40f), 14);
+        places.characterSpacing = 5; places.color = new Color(.80f,.83f,.82f);
         for (int i = 0; i < destinations.Length; i++)
         {
             int destination = i;
             float left = i * .252f;
-            var card = Panel(menu.transform, "Destination " + destinations[i], new Vector2(left,0), new Vector2(left+.242f,.32f), Ink);
+            var card = Panel(menu.transform, "Destination " + destinations[i], new Vector2(left,0), new Vector2(left+.242f,.32f), Glass);
             var photo = new GameObject("Preview", typeof(RectTransform), typeof(RawImage));
             photo.transform.SetParent(card.transform, false);
             Place((RectTransform)photo.transform, new Vector2(.04f,.28f), new Vector2(.96f,.94f));
             photo.GetComponent<RawImage>().texture = previews[i];
             photo.GetComponent<RawImage>().raycastTarget = false;
-            Button(card.transform, "Open " + destinations[i], new Vector2(.04f,.04f), new Vector2(.96f,.26f), () => Travel(destination))
-                .GetComponentInChildren<TMP_Text>().text = titles[i];
+            var open = Button(card.transform, "Open " + destinations[i], new Vector2(.04f,.04f), new Vector2(.96f,.26f), () => Travel(destination));
+            var openLabel = open.GetComponentInChildren<TMP_Text>();
+            openLabel.text = titles[i] + "  <color=#" + ColorUtility.ToHtmlStringRGB(accents[i]) + ">→</color>";
+            openLabel.richText = true; openLabel.fontStyle = FontStyles.Bold; openLabel.characterSpacing = 3;
         }
-        footer = Panel(root.transform, "Website footer", Vector2.zero, new Vector2(1,.075f), Ink, false);
+        footer = Panel(root.transform, "Website footer", Vector2.zero, new Vector2(1,.075f), new Color(.02f,.035f,.05f,.72f), false);
         Label(footer.transform, "Choose a place, ask a question, discover something new.", new Vector2(.035f,.10f), new Vector2(.77f,.90f), 16);
         Button(footer.transform, "About Lumen", new Vector2(.81f,.12f), new Vector2(.965f,.88f), ShowAbout);
 
@@ -197,11 +213,17 @@ public sealed class LumenFrontPage : MonoBehaviour
             Label(help.transform, detail[i], new Vector2(.06f,top-.18f), new Vector2(.94f,top-.07f), 18);
         }
         Label(help.transform, "Settings includes movement keys, sound, text size and reduced motion. Worlds returns you to the courtyard.", new Vector2(.06f,.055f), new Vector2(.94f,.15f), 17);
-        AddTab("Explore", .25f, menu, ShowMenu);
-        AddTab("Destinations", .39f, chooser, () => ShowMap(false));
-        AddTab("Atlas", .56f, map, () => ShowMap(true));
-        AddTab("How to use", .68f, help, () => ShowOnly(help));
-        AddTab("Settings", .84f, settings, OpenSettings);
+        BuildAccount(root.transform);
+        AddTab("Explore", .24f, .10f, menu, ShowMenu);
+        AddTab("Destinations", .35f, .13f, chooser, () => ShowMap(false));
+        AddTab("Atlas", .49f, .09f, map, () => ShowMap(true));
+        AddTab("How to use", .59f, .11f, help, () => ShowOnly(help));
+        AddTab("Settings", .71f, .10f, settings, OpenSettings);
+        AddTab("Account", .83f, .145f, account, ShowAccount);
+        accountTab = tabs[tabs.Count - 1].button.GetComponentInChildren<TMP_Text>();
+        LumenAccount.Changed += RefreshAccount;
+        RefreshAccount();
+        LumenAccount.Refresh();
         reopen = Button(root.transform, "EXPLORE", new Vector2(.83f,.94f), new Vector2(.975f,.99f), ShowMenu).gameObject;
         reopen.name = "Open front page";
         presentationLights = new GameObject("Front page portrait lighting");
@@ -210,9 +232,9 @@ public sealed class LumenFrontPage : MonoBehaviour
         AddPortraitLight("Cool rim", new Vector3(1.6f,2.2f,1f), new Color(.55f,.77f,1), 2f);
     }
 
-    private void AddTab(string label, float left, GameObject page, UnityEngine.Events.UnityAction action)
+    private void AddTab(string label, float left, float width, GameObject page, UnityEngine.Events.UnityAction action)
     {
-        var tab = Button(navigation.transform, "Navigate " + label, new Vector2(left,.14f), new Vector2(left + (label == "Destinations" ? .16f : .12f),.86f), action);
+        var tab = Button(navigation.transform, "Navigate " + label, new Vector2(left,.14f), new Vector2(left + width,.86f), action);
         tab.GetComponentInChildren<TMP_Text>().text = label;
         tabs.Add((tab, page));
     }
@@ -366,13 +388,14 @@ public sealed class LumenFrontPage : MonoBehaviour
     private void ShowOnly(GameObject page)
     {
         CloseSettings();
-        foreach(var item in new[]{menu,map,chooser,about,settings,help}) item.SetActive(item==page);
+        foreach(var item in new[]{menu,map,chooser,about,settings,help,account}) item.SetActive(item==page);
+        if(page!=null){if(pageTransition!=null)StopCoroutine(pageTransition);pageTransition=StartCoroutine(Reveal(page));}
         reopen.SetActive(false);
         navigation.SetActive(page != null);
         footer.SetActive(page != null);
         foreach (var tab in tabs)
         {
-            tab.button.GetComponent<Image>().color = tab.page == page ? new Color(.18f,.40f,.42f) : new Color(.08f,.14f,.18f);
+            tab.button.GetComponent<Image>().color = tab.page == page ? new Color(1f,1f,1f,.32f) : new Color(1f,1f,1f,.10f);
         }
         LumenAccessibility.MenuOpen=true;
         if(page!=null)Focus(page);
@@ -400,13 +423,147 @@ public sealed class LumenFrontPage : MonoBehaviour
     private void OnDestroy()
     {
         if(instance!=this)return;
-        instance=null; LumenAccessibility.MenuOpen=false;
+        instance=null; LumenAccessibility.MenuOpen=false; LumenAccount.Changed -= RefreshAccount;
     }
+    private string Headline() => LumenAccount.SignedIn && !string.IsNullOrWhiteSpace(LumenAccount.FirstName)
+        ? "Welcome back,\n<color=#F5C773><i>" + LumenAccount.FirstName + "</i></color>."
+        : "A question can take\nyou <color=#F5C773><i>somewhere new.</i></color>";
+
+    private IEnumerator Reveal(GameObject page)
+    {
+        var group=page.GetComponent<CanvasGroup>();if(group==null)group=page.AddComponent<CanvasGroup>();
+        var rect=(RectTransform)page.transform;Vector2 min=rect.offsetMin,max=rect.offsetMax;
+        float duration=LumenAccessibility.ReducedMotion?0f:.32f;
+        for(float t=0;t<duration;t+=Time.unscaledDeltaTime)
+        {
+            float k=1-Mathf.Pow(1-t/duration,3);
+            group.alpha=k;var lift=new Vector2(0,(1-k)*-18f);rect.offsetMin=min+lift;rect.offsetMax=max+lift;yield return null;
+        }
+        group.alpha=1;rect.offsetMin=min;rect.offsetMax=max;pageTransition=null;
+    }
+
+    private void BuildAccount(Transform root)
+    {
+        account = Panel(root, "Your Lumen account", new Vector2(.30f,.11f), new Vector2(.70f,.885f), Glass);
+        var eyebrow = Label(account.transform, "LUMEN ACCOUNT  ·  STORED ON THIS PC", new Vector2(.08f,.90f), new Vector2(.92f,.965f), 12);
+        eyebrow.color = Gold; eyebrow.characterSpacing = 4; eyebrow.fontStyle = FontStyles.Bold;
+        accountTitle = Label(account.transform, "", new Vector2(.08f,.80f), new Vector2(.92f,.90f), 30);
+        Button(account.transform, "BACK", new Vector2(.74f,.905f), new Vector2(.92f,.965f), ShowMenu).GetComponentInChildren<TMP_Text>().text = "Back";
+
+        signedOutGroup = new GameObject("Signed out", typeof(RectTransform)); signedOutGroup.transform.SetParent(account.transform, false);
+        Place((RectTransform)signedOutGroup.transform, Vector2.zero, Vector2.one);
+        var intro = Label(signedOutGroup.transform, "Your guides will greet you by name, and your visits and discoveries are saved. Optional — you can always explore without one.", new Vector2(.08f,.68f), new Vector2(.92f,.80f), 15);
+        intro.color = new Color(.80f,.83f,.82f);
+        nameRow = new GameObject("Name row", typeof(RectTransform)); nameRow.transform.SetParent(signedOutGroup.transform, false);
+        Place((RectTransform)nameRow.transform, new Vector2(.08f,.56f), new Vector2(.92f,.655f));
+        nameField = Field(nameRow.transform, "What should we call you?", false, Vector2.zero, Vector2.one);
+        emailField = Field(signedOutGroup.transform, "Email", false, new Vector2(.08f,.445f), new Vector2(.92f,.54f));
+        emailField.contentType = TMP_InputField.ContentType.EmailAddress;
+        passwordField = Field(signedOutGroup.transform, "Password (8+ characters, not only letters)", true, new Vector2(.08f,.33f), new Vector2(.92f,.425f));
+        passwordField.onSubmit.AddListener(_ => SubmitAccount());
+        submitButton = Button(signedOutGroup.transform, "Submit account", new Vector2(.08f,.20f), new Vector2(.92f,.30f), SubmitAccount, true);
+        accountMessage = Label(signedOutGroup.transform, "", new Vector2(.08f,.12f), new Vector2(.92f,.195f), 14);
+        accountMessage.alignment = TextAlignmentOptions.Center;
+        var toggle = Button(signedOutGroup.transform, "Switch account mode", new Vector2(.08f,.035f), new Vector2(.92f,.115f), () => { creatingAccount = !creatingAccount; accountMessage.text = ""; RefreshAccount(); });
+        toggle.GetComponent<Image>().color = new Color(1,1,1,0);
+
+        signedInGroup = new GameObject("Signed in", typeof(RectTransform)); signedInGroup.transform.SetParent(account.transform, false);
+        Place((RectTransform)signedInGroup.transform, Vector2.zero, Vector2.one);
+        accountSummary = Label(signedInGroup.transform, "", new Vector2(.08f,.30f), new Vector2(.92f,.78f), 18);
+        accountSummary.richText = true; accountSummary.alignment = TextAlignmentOptions.TopLeft; accountSummary.lineSpacing = 12;
+        Button(signedInGroup.transform, "Continue exploring", new Vector2(.08f,.16f), new Vector2(.92f,.26f), ShowMenu, true).GetComponentInChildren<TMP_Text>().text = "Continue exploring  →";
+        Button(signedInGroup.transform, "Sign out", new Vector2(.08f,.045f), new Vector2(.92f,.135f), () => { LumenAccount.SignOut(); ShowAccount(); });
+    }
+
+    private void ShowAccount()
+    {
+        ShowOnly(account);
+        if (LumenAccount.SignedIn) LumenAccount.Refresh();
+        else EventSystem.current?.SetSelectedGameObject(creatingAccount ? nameField.gameObject : emailField.gameObject);
+    }
+
+    private void SubmitAccount()
+    {
+        if (accountBusy || LumenAccount.SignedIn) return;
+        string email = emailField.text.Trim(), password = passwordField.text, name = nameField.text.Trim();
+        if (creatingAccount && name.Length == 0) { accountMessage.text = "<color=#FFB4A6>Tell us what to call you.</color>"; return; }
+        if (email.Length == 0 || password.Length == 0) { accountMessage.text = "<color=#FFB4A6>Enter your email and password.</color>"; return; }
+        accountBusy = true; submitButton.interactable = false;
+        accountMessage.text = creatingAccount ? "Creating your account…" : "Signing in…";
+        void Done(bool ok, string message)
+        {
+            accountBusy = false; if (submitButton != null) submitButton.interactable = true;
+            if (accountMessage == null) return;
+            accountMessage.text = ok ? "<color=#9BE3BD>" + message + "</color>" : "<color=#FFB4A6>" + message + "</color>";
+            if (ok) { passwordField.text = ""; RefreshAccount(); }
+        }
+        if (creatingAccount) LumenAccount.SignUp(name, email, password, Done);
+        else LumenAccount.SignIn(email, password, Done);
+    }
+
+    private void RefreshAccount()
+    {
+        if (account == null) return;
+        bool signedIn = LumenAccount.SignedIn;
+        if (greeting != null) greeting.text = Headline();
+        if (accountTab != null) accountTab.text = signedIn ? LumenAccount.FirstName : "Sign in";
+        signedOutGroup.SetActive(!signedIn); signedInGroup.SetActive(signedIn);
+        accountMessage.richText = true;
+        if (!signedIn)
+        {
+            accountTitle.text = creatingAccount ? "Create your account" : "Welcome back";
+            nameRow.SetActive(creatingAccount);
+            submitButton.GetComponentInChildren<TMP_Text>().text = creatingAccount ? "Create account" : "Sign in";
+            var toggle = signedOutGroup.transform.Find("Switch account mode")?.GetComponentInChildren<TMP_Text>();
+            if (toggle != null) toggle.text = creatingAccount ? "Already have an account? <u>Sign in</u>" : "New to Lumen? <u>Create an account</u>";
+            if (toggle != null) toggle.richText = true;
+            return;
+        }
+        accountTitle.text = "Hello, " + LumenAccount.FirstName;
+        var progress = LumenAccount.LatestProgress;
+        string stats = progress == null ? "<color=#9AA3AD>Loading your progress…</color>"
+            : "<color=#F5C773><b>" + Mathf.Min(4, Count(progress.worlds_visited)) + "/4</b></color>  worlds explored\n" +
+              "<color=#F5C773><b>" + progress.total_conversations + "</b></color>  conversations\n" +
+              "<color=#F5C773><b>" + progress.discovery_count + "</b></color>  discoveries\n" +
+              "<color=#F5C773><b>" + progress.streak_days + "</b></color>  day streak";
+        accountSummary.text = "<size=15><color=#9AA3AD>" + LumenAccount.Email + "</color></size>\n\n" + stats;
+    }
+
+    private static int Count(string[] worlds)
+    {
+        int n = 0;
+        if (worlds != null) foreach (var w in worlds) if (w != "general_assistant") n++;
+        return n;
+    }
+
+    private TMP_InputField Field(Transform parent, string placeholder, bool secret, Vector2 min, Vector2 max)
+    {
+        var box = Panel(parent, placeholder, min, max, new Color(0f,0f,0f,.35f));
+        var area = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
+        area.transform.SetParent(box.transform, false);
+        Place((RectTransform)area.transform, new Vector2(.04f,0), new Vector2(.96f,1));
+        var hint = Label(area.transform, placeholder, Vector2.zero, Vector2.one, 16);
+        hint.color = new Color(1,1,1,.35f); hint.fontStyle = FontStyles.Italic;
+        var text = Label(area.transform, "", Vector2.zero, Vector2.one, 16);
+        text.overflowMode = TextOverflowModes.Overflow; text.textWrappingMode = TextWrappingModes.NoWrap;
+        var input = box.AddComponent<TMP_InputField>();
+        input.targetGraphic = box.GetComponent<Image>();
+        input.textViewport = (RectTransform)area.transform;
+        input.textComponent = text; input.placeholder = hint;
+        input.fontAsset = TMP_Settings.defaultFontAsset; input.pointSize = 16;
+        input.characterLimit = secret ? 128 : 120;
+        input.contentType = secret ? TMP_InputField.ContentType.Password : TMP_InputField.ContentType.Standard;
+        input.caretColor = Gold; input.selectionColor = new Color(.96f,.78f,.45f,.35f);
+        input.customCaretColor = true;
+        return input;
+    }
+
     private GameObject Panel(Transform parent,string name,Vector2 min,Vector2 max,Color color,bool round=true)
     {
         var go=new GameObject(name,typeof(RectTransform),typeof(Image));go.transform.SetParent(parent,false);
         Place((RectTransform)go.transform,min,max); var image=go.GetComponent<Image>();image.color=color;
         if(round){image.sprite=rounded;image.type=Image.Type.Sliced;}
+        if(round&&color.a>.2f){var edge=go.AddComponent<Outline>();edge.effectColor=new Color(1,1,1,.07f);edge.effectDistance=new Vector2(1,-1);}
         return go;
     }
     private static TMP_Text Label(Transform parent,string value,Vector2 min,Vector2 max,float size)
@@ -418,13 +575,16 @@ public sealed class LumenFrontPage : MonoBehaviour
         label.alignment=TextAlignmentOptions.MidlineLeft;
         return label;
     }
-    private Button Button(Transform parent,string value,Vector2 min,Vector2 max,UnityEngine.Events.UnityAction action)
+    private Button Button(Transform parent,string value,Vector2 min,Vector2 max,UnityEngine.Events.UnityAction action,bool primary=false)
     {
-        var go=Panel(parent,value,min,max,new Color(.08f,.14f,.18f,.98f));
+        var go=Panel(parent,value,min,max,primary?Gold:new Color(1f,1f,1f,.14f));
         var button=go.AddComponent<Button>();button.targetGraphic=go.GetComponent<Image>();button.onClick.AddListener(action);
-        var colors=button.colors;colors.highlightedColor=new Color(.60f,.87f,.80f);colors.selectedColor=colors.highlightedColor;
-        colors.pressedColor=new Color(.4f,.65f,.60f);colors.fadeDuration=.14f;button.colors=colors;
-        Label(go.transform,value,new Vector2(.065f,.08f),new Vector2(.95f,.92f),16);
+        // Tints multiply the base colour (all within 0-1): secondary buttons gain opacity on hover.
+        var colors=button.colors;colors.normalColor=primary?new Color(.92f,.92f,.92f,1f):new Color(1f,1f,1f,.55f);colors.highlightedColor=Color.white;
+        colors.selectedColor=colors.highlightedColor;colors.pressedColor=new Color(.78f,.78f,.78f,1f);colors.colorMultiplier=1f;colors.fadeDuration=.12f;button.colors=colors;
+        var label=Label(go.transform,value,new Vector2(.065f,.08f),new Vector2(.95f,.92f),16);
+        label.alignment=TextAlignmentOptions.Center;
+        if(primary){label.color=new Color(.07f,.06f,.04f);label.fontStyle=FontStyles.Bold;}
         return button;
     }
     private TMP_Text ScrollableText(Transform parent,string value,Vector2 min,Vector2 max,float size)
@@ -445,15 +605,17 @@ public sealed class LumenFrontPage : MonoBehaviour
     {rect.anchorMin=min;rect.anchorMax=max;rect.offsetMin=rect.offsetMax=Vector2.zero;}
     private Sprite MakeRoundedSprite()
     {
-        var texture=LumenRuntimeResources.Own(new Texture2D(32,32,TextureFormat.RGBA32,false),gameObject);
+        // 64 px texture with a 16 px anti-aliased radius: softer, less boxy corners.
+        const int size=64,radius=16;
+        var texture=LumenRuntimeResources.Own(new Texture2D(size,size,TextureFormat.RGBA32,false),gameObject);
         texture.name="Front page rounded corners";texture.wrapMode=TextureWrapMode.Clamp;
-        for(int y=0;y<32;y++)for(int x=0;x<32;x++)
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++)
         {
-            float dx=Mathf.Max(8-x,x-23),dy=Mathf.Max(8-y,y-23);
+            float dx=Mathf.Max(radius-x-.5f,x+.5f-(size-radius)),dy=Mathf.Max(radius-y-.5f,y+.5f-(size-radius));
             float distance=new Vector2(Mathf.Max(0,dx),Mathf.Max(0,dy)).magnitude;
-            texture.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(8-distance)));
+            texture.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(radius-distance+.5f)));
         }
         texture.Apply();
-        return LumenRuntimeResources.Own(Sprite.Create(texture,new Rect(0,0,32,32),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,new Vector4(9,9,9,9)),gameObject);
+        return LumenRuntimeResources.Own(Sprite.Create(texture,new Rect(0,0,size,size),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,new Vector4(radius+1,radius+1,radius+1,radius+1)),gameObject);
     }
 }

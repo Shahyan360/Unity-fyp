@@ -22,6 +22,6 @@ public static class WorldStateContext
             "; visitor position="+position.ToString("F1")+"; available local walk destinations="+names+
             "; active learning exhibit="+model+"; optional visual aids="+(LumenPreferences.GetInt("Lumen.VisualAids",1)==0?"disabled; use verbal explanations and do not request images":"allowed, subject to the visitor's explicit negative image preference")+"; simulated cafe order="+(Object.FindAnyObjectByType<CafeOrderExperience>()?.OrderState??"not in the cafe")+"; world destinations=Home, Ancient Rome, Classroom, Museum, modern Cafe. "+
             "Rome arena viewing terrace is accessible by a validated walking route. The modern Cafe requires changing worlds. "+
-            "Only completed execution confirms arrival. Latest world transition="+(LastTransition!=null?LastTransition.state+" / "+LastTransition.reason:"none")+". Scene metadata is not visual perception.";
+            "Only completed execution confirms arrival. Latest world transition="+(LastTransition!=null?LastTransition.state+" / "+LastTransition.reason:"none")+". Scene metadata is not visual perception."+LumenAccount.ContextFragment;
     }
 }

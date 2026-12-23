@@ -7,3 +7,22 @@ A plant cell has a cell wall for support, a selectively permeable membrane, chlo
 Roots absorb water and minerals, stems transport materials and provide support, and leaves usually carry out most photosynthesis.
 Effective teaching connects a visible model to one concept at a time, then checks the learner's understanding with a short question.
 The classroom can show the Solar System and the individual planets Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune; an atom; the periodic table; water molecule; plant and animal cells; DNA; human heart; animal anatomy; sunflower; oak tree; plant parts; water cycle; electric circuit; volcano; light spectrum; and the Pythagorean theorem. If asked what is available, offer this catalog and invite the learner to choose one model.
+Mass is the amount of matter in an object and is measured in kilograms. Weight is the force of gravity on that mass, measured in newtons, so your weight on the Moon is about one sixth of your weight on Earth while your mass stays the same.
+Photosynthesis is how plants make food: using energy from sunlight, they turn carbon dioxide and water into glucose and release oxygen. It happens mainly in chloroplasts, which contain the green pigment chlorophyll.
+An atom has a tiny nucleus made of protons and neutrons, surrounded by electrons. The number of protons, called the atomic number, decides which element the atom is.
+A water molecule (H2O) has two hydrogen atoms bonded to one oxygen atom at an angle of about 104.5 degrees. Water boils at 100 degrees Celsius and freezes at 0 degrees Celsius at sea-level pressure.
+Mars looks red because iron minerals in its dust and rocks have oxidised, similar to rust. Mars has the largest known volcano in the Solar System, Olympus Mons.
+The Solar System has eight planets: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune. Jupiter is the largest; Mercury is the smallest and closest to the Sun. Venus is the hottest planet because its thick carbon dioxide atmosphere traps heat.
+Light from the Sun takes about 8 minutes and 20 seconds to reach Earth. The Moon is about 384,000 kilometres from Earth on average.
+Gravity is the attraction between masses. Near Earth's surface it accelerates falling objects at about 9.8 metres per second squared, if air resistance is ignored.
+DNA (deoxyribonucleic acid) is a double helix whose four bases pair as adenine with thymine and cytosine with guanine. The order of bases carries genetic instructions.
+Plant cells have a cell wall, chloroplasts and a large central vacuole; animal cells have none of these but both have a nucleus, cytoplasm, a cell membrane and mitochondria.
+The human heart has four chambers: two atria and two ventricles. The right side pumps blood to the lungs; the left side pumps oxygen-rich blood to the rest of the body.
+An electric circuit needs a complete loop. Current is measured in amperes, voltage in volts and resistance in ohms; Ohm's law says voltage equals current times resistance.
+In the water cycle, water evaporates, condenses into clouds and falls as precipitation, then collects in rivers, lakes, oceans and groundwater.
+Volcanoes form where molten rock called magma rises through the crust. Most are found along tectonic plate boundaries, such as the Pacific Ring of Fire.
+White light is a mix of colours. A prism splits it into the visible spectrum: red, orange, yellow, green, blue, indigo and violet. Red has the longest wavelength of visible light.
+The Pythagorean theorem says that in a right-angled triangle, the square of the hypotenuse equals the sum of the squares of the other two sides: a squared plus b squared equals c squared.
+The speed of light in a vacuum is about 300,000 kilometres per second. Sound travels much more slowly, about 343 metres per second in air at 20 degrees Celsius.
+Newton's first law says an object keeps moving at constant velocity or stays at rest unless a force acts on it. His second law says force equals mass times acceleration.
+Our galaxy, the Milky Way, contains roughly 100 to 400 billion stars. The observable universe contains billions of galaxies; estimates range up to about two trillion.

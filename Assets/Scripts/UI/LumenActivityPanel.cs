@@ -14,9 +14,11 @@ public sealed class LumenActivityPanel:MonoBehaviour
     }
     private void Build(Transform root)
     {
-        var statePanel=Panel(root,"Assistant connection state",new Vector2(.555f,.86f),new Vector2(.975f,.92f));
-        assistant=Label(statePanel.transform,"Assistant connecting",new Vector2(.025f,.05f),new Vector2(.975f,.95f),18);
-        var open=Button(root,"Optional practice",new Vector2(.76f,.80f),new Vector2(.975f,.855f));
+        // One row between the top bar (y > .91) and the chat panel (y < .855) so neither overlaps.
+        var statePanel=Panel(root,"Assistant connection state",new Vector2(.555f,.862f),new Vector2(.80f,.904f));
+        assistant=Label(statePanel.transform,"Assistant connecting",new Vector2(.04f,.05f),new Vector2(.96f,.95f),16);
+        assistant.alignment=TextAlignmentOptions.MidlineLeft;assistant.enableAutoSizing=true;assistant.fontSizeMin=11;assistant.fontSizeMax=16;
+        var open=Button(root,"Optional practice",new Vector2(.81f,.862f),new Vector2(.975f,.904f));
         practice=Panel(root,"Optional practice panel",new Vector2(.49f,.36f),new Vector2(.975f,.79f));
         Label(practice.transform,"PRACTISE AT YOUR PACE",new Vector2(.04f,.84f),new Vector2(.96f,.98f),23);
         Label(practice.transform,"Three short turns with your companion.\nNo scores. Leave whenever you wish.",new Vector2(.04f,.65f),new Vector2(.96f,.85f),18);
@@ -30,7 +32,8 @@ public sealed class LumenActivityPanel:MonoBehaviour
         var end=Button(practice.transform,"End practice",new Vector2(.04f,.025f),new Vector2(.64f,.17f));end.onClick.AddListener(()=>FindAnyObjectByType<SocialCoachingController>()?.EndPractice());
         var close=Button(practice.transform,"Close",new Vector2(.67f,.025f),new Vector2(.96f,.17f));close.onClick.AddListener(()=>{practice.SetActive(false);LumenAccessibility.MenuOpen=false;});
         open.onClick.AddListener(()=>{practice.SetActive(!practice.activeSelf);LumenAccessibility.MenuOpen=practice.activeSelf;});practice.SetActive(false);
-        inspection=Panel(root,"Exhibit inspection controls",new Vector2(.23f,.75f),new Vector2(.76f,.815f));
+        // Above the interaction prompt on the left, clear of the chat panel (x > .53).
+        inspection=Panel(root,"Exhibit inspection controls",new Vector2(.025f,.215f),new Vector2(.52f,.275f));
         inspectLabel=Label(inspection.transform,"EXHIBIT",new Vector2(.02f,.10f),new Vector2(.23f,.90f),18);
         string[] controls={"Inspect","Rotate","Zoom","Reset"};
         for(int i=0;i<controls.Length;i++)

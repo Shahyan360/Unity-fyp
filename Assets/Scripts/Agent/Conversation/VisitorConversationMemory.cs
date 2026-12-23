@@ -25,6 +25,7 @@ public static class VisitorConversationMemory
     public static void Record(string speaker,string question,string answer)
     {
         if(string.IsNullOrWhiteSpace(question)||string.IsNullOrWhiteSpace(answer))return;
+        LumenAccount.Record("conversation",ScenarioRuntimeManager.GetScenarioForScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name));
         if(!exchanges.TryGetValue(speaker,out var history))
         {
             if(exchanges.Count>=24)exchanges.Clear();

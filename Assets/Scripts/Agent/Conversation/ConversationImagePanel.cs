@@ -193,6 +193,9 @@ public sealed class ConversationImagePanel : MonoBehaviour
                 else if(viewport.x>.58f)dockRight=false;
             }
         }
+        // The guide chat occupies the right column; never cover it with the picture.
+        var chat=GameObject.Find("LocalGuideChat");
+        if(chat!=null&&chat.activeInHierarchy)dockRight=false;
         if(previous!=dockRight)SetExpanded(expanded);
     }
     private void LateUpdate()

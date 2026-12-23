@@ -1,4 +1,4 @@
-using PlayerPrefs = LumenPreferences;
+﻿using PlayerPrefs = LumenPreferences;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -198,7 +198,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
                     float timeout=Time.realtimeSinceStartup+32;
                     while(!speech.IsSpeaking&&Time.realtimeSinceStartup<timeout)yield return null;
                     Check(speech.IsSpeaking,label+" local speech starts ("+speech.PlaybackStage+")");
-                    Check(speech.LastSpeechEngine=="piper",label+" uses the configured local Piper voice");
+                    Check(speech.LastSpeechEngine=="piper"||speech.LastSpeechEngine=="kokoro",label+" uses the configured local neural voice ("+speech.LastSpeechEngine+")");
                     SetView(new Vector3(84,1.50f,59.85f),Quaternion.Euler(0,0,0));
                     yield return Capture("09-speaking-"+label);
                     Check(report.views[report.views.Count-1].maximumJaw>1,label+" mouth animates with actual audio");
@@ -264,7 +264,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         speech.SpeakAs(reply.response, identity.VoiceName, identity.DisplayName, identity.GetComponent<AgentAnimator>());
         float until = Time.realtimeSinceStartup + 15;
         while (!speech.IsSpeaking && Time.realtimeSinceStartup < until) yield return null;
-        Check(speech.IsSpeaking && (speech.LastSpeechEngine == "piper" || speech.LastSpeechEngine == "windows"),
+        Check(speech.IsSpeaking && (speech.LastSpeechEngine == "piper" || speech.LastSpeechEngine == "kokoro" || speech.LastSpeechEngine == "windows"),
             world + " answer plays through a local voice: " + speech.LastSpeechEngine);
         yield return new WaitForSecondsRealtime(.35f);
         speech.CancelSpeech();
