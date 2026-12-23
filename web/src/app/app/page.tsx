@@ -41,7 +41,7 @@ export default async function Dashboard() {
 
         <div className="mt-10 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
           {resume ? (
-            <Link href={`/app/world/${resume.slug}`} className="group relative isolate overflow-hidden rounded-3xl border border-line p-7 transition hover:border-white/20">
+            <Link href={`/world/${resume.slug}`} className="group relative isolate overflow-hidden rounded-3xl border border-line p-7 transition hover:border-white/20">
               <Image src={resume.image} alt="" fill sizes="(max-width: 1024px) 100vw, 60vw" className="-z-10 object-cover opacity-60 transition duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/75 to-transparent" />
               <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: resume.accent }}>Continue exploring</p>
@@ -52,7 +52,7 @@ export default async function Dashboard() {
               </span>
             </Link>
           ) : (
-            <Link href={`/app/world/${HUB.slug}`} className="group relative isolate overflow-hidden rounded-3xl border border-line p-7 transition hover:border-white/20">
+            <Link href={`/world/${HUB.slug}`} className="group relative isolate overflow-hidden rounded-3xl border border-line p-7 transition hover:border-white/20">
               <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_85%_30%,rgba(242,194,107,0.22),transparent_55%)]" />
               <div className="flex items-center gap-5">
                 <div className="relative size-20 shrink-0 overflow-hidden rounded-2xl border border-white/10">
@@ -86,14 +86,14 @@ export default async function Dashboard() {
       <section className="mx-auto mt-16 max-w-7xl px-6">
         <div className="flex items-end justify-between">
           <h2 className="display text-3xl font-light">Worlds</h2>
-          <Link href={`/app/world/${HUB.slug}`} className="text-sm text-paper/60 hover:text-paper">Ask Kai where to go →</Link>
+          <Link href={`/world/${HUB.slug}`} className="text-sm text-paper/60 hover:text-paper">Ask Kai where to go →</Link>
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           {WORLDS.map((world) => {
             const visited = progress.worlds_visited.includes(world.id);
             const found = progress.discoveries.filter((d) => d.world === world.id).length;
             return (
-              <Link key={world.id} href={`/app/world/${world.slug}`} className="group relative isolate flex min-h-[300px] flex-col justify-end overflow-hidden rounded-3xl border border-line p-6 transition hover:-translate-y-0.5 hover:border-white/20">
+              <Link key={world.id} href={`/world/${world.slug}`} className="group relative isolate flex min-h-[300px] flex-col justify-end overflow-hidden rounded-3xl border border-line p-6 transition hover:-translate-y-0.5 hover:border-white/20">
                 <Image src={world.image} alt="" fill sizes="(max-width: 640px) 100vw, 50vw" className="-z-10 object-cover transition duration-700 group-hover:scale-105" />
                 <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
                 <div className="absolute right-5 top-5 flex -space-x-2">

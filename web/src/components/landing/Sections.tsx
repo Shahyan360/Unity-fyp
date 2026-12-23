@@ -106,7 +106,7 @@ export function Worlds() {
       <div className="mt-16 grid gap-6 md:grid-cols-2">
         {WORLDS.map((world, i) => (
           <motion.div key={world.id} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }}>
-            <Link href={`/app/world/${world.slug}`} className="group relative block overflow-hidden rounded-[28px] border border-line bg-ink-2">
+            <Link href={`/world/${world.slug}`} className="group relative block overflow-hidden rounded-[28px] border border-line bg-ink-2">
               <div className="relative aspect-[16/10] overflow-hidden">
                 <Image src={world.image} alt={`${world.title} in Lumen`} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover transition duration-[1.4s] ease-out group-hover:scale-[1.06]" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />

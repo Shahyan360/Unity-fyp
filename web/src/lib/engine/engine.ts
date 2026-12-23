@@ -145,7 +145,12 @@ export const BROWSER_MODELS = [
 ] as const;
 
 const MODEL_KEY = "lumen.browser.model";
-export const browserModelChoice = () => (typeof localStorage !== "undefined" && localStorage.getItem(MODEL_KEY)) || BROWSER_MODELS[0].id;
+/** The 2B model on capable machines, the 0.8B model on lighter ones. */
+const defaultBrowserModel = () => {
+  const memory = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8 : 8;
+  return memory >= 8 ? BROWSER_MODELS[0].id : BROWSER_MODELS[1].id;
+};
+export const browserModelChoice = () => (typeof localStorage !== "undefined" && localStorage.getItem(MODEL_KEY)) || defaultBrowserModel();
 export const setBrowserModelChoice = (id: string) => localStorage.setItem(MODEL_KEY, id);
 
 export async function webGpuSupport(): Promise<{ supported: boolean; f16: boolean; reason?: string }> {

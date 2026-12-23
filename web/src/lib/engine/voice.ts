@@ -2,15 +2,18 @@
 
 import { GUIDES, type GuideId } from "@/lib/content";
 import { runtimeUrl } from "./engine";
+import { kokoroSpeak, kokoroState } from "./kokoro";
+
+export type VoiceMode = "desktop" | "kokoro" | "browser";
 
 /* ------------------------------------------------------------- speaking -- */
 
 type Item = { text: string; guide: GuideId };
 
 /**
- * Speaks sentences in order. With the desktop runtime it requests the guide's
- * neural voice and synthesises the next sentence while the current one plays.
- * Otherwise it uses the browser's own speech voices.
+ * Speaks sentences in order with the guide's neural voice (Kokoro in the
+ * browser, or the desktop runtime), synthesising the next sentence while the
+ * current one plays. Falls back to the browser's own speech voices.
  */
 export class Speaker {
   private queue: Item[] = [];
@@ -22,7 +25,12 @@ export class Speaker {
   private generation = 0;
   level = 0;
   speaking = false;
-  constructor(public neural: () => boolean, private onState: (speaking: boolean) => void) {}
+  constructor(public mode: () => VoiceMode, private onState: (speaking: boolean) => void) {}
+
+  private neural() {
+    const m = this.mode();
+    return m === "desktop" || (m === "kokoro" && kokoroState() === "ready");
+  }
 
   say(text: string, guide: GuideId) {
     if (!text.trim()) return;
@@ -48,6 +56,10 @@ export class Speaker {
   }
 
   private fetchVoice(item: Item): Promise<Blob | null> {
+    if (this.mode() === "kokoro") {
+      const profile = GUIDES[item.guide].voice;
+      return kokoroSpeak(item.text, profile.kokoro, profile.rate).catch(() => null);
+    }
     return fetch(runtimeUrl() + "/speech/synthesize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

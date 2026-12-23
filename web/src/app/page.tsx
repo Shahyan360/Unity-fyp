@@ -1,20 +1,7 @@
-import { SiteNav } from "@/components/landing/SiteNav";
-import { DesktopCta, Guides, Hero, HowItWorks, Private, Worlds } from "@/components/landing/Sections";
-import { Footer } from "@/components/landing/Footer";
+import { Portal } from "@/components/portal/Portal";
+import { optionalAccount } from "@/lib/session-user";
 
-export default function Home() {
-  return (
-    <>
-      <SiteNav />
-      <main>
-        <Hero />
-        <Worlds />
-        <Guides />
-        <HowItWorks />
-        <Private />
-        <DesktopCta />
-      </main>
-      <Footer />
-    </>
-  );
+export default async function Home() {
+  const account = await optionalAccount();
+  return <Portal name={account?.user.name ?? null} />;
 }
