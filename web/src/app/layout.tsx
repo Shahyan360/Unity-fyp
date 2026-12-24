@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   applicationName: "Lumen",
   openGraph: {
     title: "Lumen — Learn by talking to the world",
-    description: "Embodied AI guides for history, science, culture and conversation. Private by design: answers come from a local model on your device.",
+    description: "Embodied AI guides for history, science, culture and conversation. Step into living worlds and talk to AI guides — right in your browser, nothing to install.",
     images: [{ url: "/media/og.jpg", width: 1200, height: 630, alt: "Lumen — Step inside history. Ask it anything." }],
     type: "website",
   },

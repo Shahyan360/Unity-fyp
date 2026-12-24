@@ -1,18 +1,30 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BookOpen, Check, Cpu, Laptop, Loader2, MonitorDown, RefreshCw, X } from "lucide-react";
+import { BookOpen, Check, Cpu, Laptop, Loader2, MonitorDown, RefreshCw, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BROWSER_MODELS, browserModelChoice, runtimeUrl, setBrowserModelChoice, setRuntimeUrl, webGpuSupport, type EngineKind } from "@/lib/engine/engine";
 import Link from "next/link";
 
 export interface EngineState {
   kind: EngineKind;
+  cloud: { ok: boolean; model?: string; checking: boolean };
   desktop: { ok: boolean; model?: string; voice?: string; checking: boolean };
   browser: { loading: boolean; progress: number; text: string; ready: boolean; error?: string };
 }
 
+/** Where answers come from when the current engine drops out. */
+export function fallbackKind(state: EngineState): EngineKind {
+  if (state.cloud.ok) return "cloud";
+  if (state.browser.ready) return "browser";
+  return "offline";
+}
+
+const modelName = (id?: string) =>
+  ({ "google/gemma-4-31b-it": "Gemma 4 · 31B", "meta/llama-3.3-70b": "Llama 3.3 · 70B", "openai/gpt-oss-120b": "gpt-oss · 120B" })[id ?? ""] ?? "Open model";
+
 export function engineLabel(state: EngineState) {
+  if (state.kind === "cloud") return { title: "Live AI", detail: state.cloud.checking ? "Connecting…" : `${modelName(state.cloud.model)} · instant, nothing to install` };
   if (state.kind === "desktop") return { title: "Lumen desktop runtime", detail: `${state.desktop.model ?? "Local model"} · ${state.desktop.voice === "kokoro" ? "studio voices" : "neural voices"}` };
   if (state.kind === "browser") return { title: "On-device AI", detail: "Qwen 3.5 in your browser (WebGPU)" };
   return { title: "Offline knowledge", detail: "Verified notes, no generation" };
@@ -58,11 +70,16 @@ export function EnginePanel({ state, onClose, onSelect, onRetryDesktop, onLoadBr
         <div className="flex items-start justify-between">
           <div>
             <h2 className="display text-2xl font-light">How your guide thinks</h2>
-            <p className="mt-1 text-sm text-paper/60">Every option runs on your own device. Nothing is sent to a cloud AI.</p>
+            <p className="mt-1 text-sm text-paper/60">Live AI works instantly in any browser. Prefer full privacy? Run an open model on this device instead.</p>
           </div>
           <button onClick={onClose} className="rounded-full p-2 hover:bg-white/10" aria-label="Close"><X className="size-5" /></button>
         </div>
         <div className="mt-6 space-y-3">
+          {option("cloud", <Sparkles className="size-4.5" />, "Live AI",
+            state.cloud.checking ? <>Connecting…</> : state.cloud.ok
+              ? <>{modelName(state.cloud.model)}, an open-weight model hosted for Lumen. Answers start in about a second on any device — nothing to download. Grounded in each world&apos;s verified notes.</>
+              : <>The hosted model isn&apos;t reachable right now. Verified notes and on-device AI still work.</>,
+            state.cloud.ok)}
           {option("desktop", <Laptop className="size-4.5" />, "Lumen desktop runtime",
             state.desktop.ok ? <>Connected · {state.desktop.model}. Natural studio voices and local speech recognition.</> :
               <>Run Lumen&apos;s local runtime on this computer for the fastest answers and the guides&apos; own voices. <Link href="/download" className="underline">Get it</Link>.</>,
@@ -74,7 +91,7 @@ export function EnginePanel({ state, onClose, onSelect, onRetryDesktop, onLoadBr
               </button>
             </div>)}
           {option("browser", <Cpu className="size-4.5" />, "On-device AI in this browser",
-            gpu && !gpu.supported ? gpu.reason : <>Downloads an open model once, then runs on your graphics card — even offline.</>,
+            gpu && !gpu.supported ? gpu.reason : <>Private mode: downloads an open model once (0.7–1.6 GB), then runs on your graphics card — even offline.</>,
             state.browser.ready,
             gpu?.supported ? (
               <div className="mt-3 space-y-2">

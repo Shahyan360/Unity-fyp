@@ -30,7 +30,7 @@ export function Hero() {
         <div>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
             <Pill>
-              <Sparkles className="size-3.5 text-glow" /> Embodied AI · Answers generated privately on your device
+              <Sparkles className="size-3.5 text-glow" /> Embodied AI · Live in your browser, nothing to install
             </Pill>
           </motion.div>
           <motion.h1
@@ -65,7 +65,7 @@ export function Hero() {
             {[
               ["6", "AI guides with their own voices"],
               ["4", "worlds to explore"],
-              ["0", "API keys or cloud AI calls"],
+              ["0", "downloads to start"],
             ].map(([n, label]) => (
               <div key={label}>
                 <dt className="display text-4xl font-light text-paper">{n}</dt>
@@ -207,15 +207,15 @@ export function Private() {
     <section id="private" className="relative scroll-mt-24 py-28">
       <div className="mx-auto grid max-w-7xl items-center gap-14 px-6 lg:grid-cols-2">
         <motion.div {...reveal}>
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-glow">Private by design</p>
-          <h2 className="display text-balance mt-4 text-4xl font-light sm:text-5xl">Your questions stay on your device.</h2>
+          <p className="text-sm font-medium uppercase tracking-[0.2em] text-glow">Open models, your choice</p>
+          <h2 className="display text-balance mt-4 text-4xl font-light sm:text-5xl">Instant by default. Private when you want it.</h2>
           <p className="mt-6 text-lg leading-relaxed text-paper/65">
-            Lumen never sends your conversations to a cloud AI. Answers come from an open language model running on your own computer —
-            in the desktop app through a local runtime, and in the browser through WebGPU.
+            Guides answer with open-weight language models. Live AI streams replies from a hosted model in about a second on any device; on-device AI
+            and the desktop app run the same family of models entirely on your own computer.
           </p>
           <ul className="mt-8 space-y-4">
             {[
-              [Cpu, "Local language model", "Qwen 3.5 (2B) runs on your GPU. No API keys, no usage fees, works offline once downloaded."],
+              [Cpu, "Open language models", "Gemma 4 hosted for instant answers, or Qwen 3.5 on your own GPU — offline once downloaded."],
               [Lock, "Accounts you control", "Only your name, email and progress are stored. Passwords are salted and hashed; you can delete everything at any time."],
               [Sparkles, "Grounded answers", "Guides draw on curated, verified notes for each world and say so when the evidence is uncertain."],
             ].map(([Icon, title, body]) => {

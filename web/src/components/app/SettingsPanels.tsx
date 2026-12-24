@@ -162,7 +162,7 @@ function AiSettings() {
   }
 
   return (
-      <Card title="AI and voice" description="Lumen never sends your conversations to a cloud AI. Choose what runs on this device.">
+      <Card title="AI and voice" description="Live AI answers instantly with nothing to install. For full privacy, run a model on this device instead.">
       <div className="space-y-6">
         <div>
           <p className="text-sm font-medium">Desktop runtime address</p>

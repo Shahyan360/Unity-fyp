@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "Privacy", description: "What Lumen s
 
 const sections = [
   {
-    title: "Conversations stay on your device",
-    body: "Your questions are answered by a model running on your own computer — either Lumen's desktop runtime or an open model loaded into your browser. Lumen does not send conversation text, microphone audio or generated speech to any cloud AI service, and it does not store your conversations on our servers.",
+    title: "How your questions are answered",
+    body: "By default, Live AI sends the question you type or say, plus the last few turns of that conversation, to an open-weight language model hosted through Vercel's AI Gateway, and streams the reply back. Lumen does not store your conversations on its servers, and microphone audio is transcribed by your browser, not by Lumen. For full privacy, choose on-device AI or the desktop runtime in any world: then nothing you ask leaves your computer.",
   },
   {
     title: "What your account stores",
@@ -15,7 +15,7 @@ const sections = [
   },
   {
     title: "Cookies",
-    body: "One essential, HTTP-only cookie keeps you signed in for up to 30 days. There are no advertising or analytics cookies. Your engine and voice choices are saved in your browser's local storage.",
+    body: "One essential, HTTP-only cookie keeps you signed in for up to 30 days. There are no advertising or analytics cookies. Your AI engine and voice choices are saved in your browser's local storage.",
   },
   {
     title: "Browser models and downloads",
@@ -37,8 +37,8 @@ export default function PrivacyPage() {
       <SiteNav />
       <main className="mx-auto max-w-3xl px-6 pt-36 pb-24">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-glow">Privacy</p>
-        <h1 className="display mt-4 text-5xl font-light">Private by design</h1>
-        <p className="mt-5 text-lg text-paper/65">Lumen was built so that the most personal part — what you say and ask — never leaves your device.</p>
+        <h1 className="display mt-4 text-5xl font-light">Privacy</h1>
+        <p className="mt-5 text-lg text-paper/65">What Lumen stores, what it never collects, and how to keep everything on your own device.</p>
         <div className="mt-12 space-y-10">
           {sections.map((s) => (
             <section key={s.title}>

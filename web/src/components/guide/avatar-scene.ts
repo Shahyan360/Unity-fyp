@@ -17,7 +17,7 @@ export interface AvatarOptions {
 }
 
 const cache = new Map<string, Promise<THREE.Object3D>>();
-function loadModel(url: string) {
+export function loadModel(url: string) {
   if (!cache.has(url)) {
     const p = new GLTFLoader().loadAsync(url).then((g) => g.scene);
     p.catch(() => cache.delete(url));
@@ -70,6 +70,50 @@ function signFor(bone: THREE.Object3D, axis: THREE.Vector3, probe: THREE.Object3
   return Math.sign(after - before) === want ? 1 : -1;
 }
 
+/** Hair cards, lashes and texture tweaks shared by every view of a guide. */
+export function prepareMaterials(model: THREE.Object3D) {
+  model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.frustumCulled = false;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of materials as THREE.MeshStandardMaterial[]) {
+      if (/opacity|glasses/.test(m.name)) {
+        // Hair cards and lashes: cut out instead of sorting transparent layers.
+        m.transparent = false;
+        m.alphaTest = 0.42;
+        m.depthWrite = true;
+        m.side = THREE.DoubleSide;
+      }
+      m.vertexColors = false; // some source models carry unused paint channels
+      if (m.map) m.map.anisotropy = 8;
+      m.envMapIntensity = 0.8;
+    }
+  });
+}
+
+/** Scales a guide to 1.75 m with feet at its origin, and lowers the arms from the bind pose. */
+export function standGuide(model: THREE.Object3D) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  model.scale.multiplyScalar(1.75 / (box.max.y - box.min.y || 1));
+  model.updateMatrixWorld(true);
+  box.setFromObject(model);
+  const inner = new THREE.Group();
+  model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  inner.add(model);
+  inner.updateMatrixWorld(true);
+  const find = (name: string) => model.getObjectByName(name.replace(/ /g, "_")) ?? null;
+  for (const side of ["L", "R"]) {
+    const upper = find(`Bip01 ${side} UpperArm`);
+    const hand = find(`Bip01 ${side} Hand`);
+    const fore = find(`Bip01 ${side} Forearm`);
+    if (upper && hand) rotateWorld(upper, Z, signFor(upper, Z, hand, worldY, -1) * THREE.MathUtils.degToRad(40));
+    if (fore && hand) rotateWorld(fore, X, signFor(fore, X, hand, worldZ, 1) * 0.22);
+  }
+  return { root: inner, head: find("Bip01 Head"), neck: find("Bip01 Neck"), spine: find("Bip01 Spine1") };
+}
+
 export async function mountAvatar(host: HTMLElement, options: AvatarOptions): Promise<() => void> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -105,24 +149,7 @@ export async function mountAvatar(host: HTMLElement, options: AvatarOptions): Pr
     throw error;
   }
 
-  model.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    mesh.frustumCulled = false;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const m of materials as THREE.MeshStandardMaterial[]) {
-      if (/opacity|glasses/.test(m.name)) {
-        // Hair cards and lashes: cut out instead of sorting transparent layers.
-        m.transparent = false;
-        m.alphaTest = 0.42;
-        m.depthWrite = true;
-        m.side = THREE.DoubleSide;
-      }
-      m.vertexColors = false; // some source models carry unused paint channels
-      if (m.map) m.map.anisotropy = 8;
-      m.envMapIntensity = 0.8;
-    }
-  });
+  prepareMaterials(model);
 
   // Normalise to 1.75 m, feet at the origin, facing the camera.
   scene.add(model);

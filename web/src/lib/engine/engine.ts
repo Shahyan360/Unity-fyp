@@ -4,7 +4,7 @@ import type { MLCEngineInterface } from "@mlc-ai/web-llm";
 import type { GuideId, WorldId } from "@/lib/content";
 import { offlineAnswer, systemPrompt, type Turn } from "./knowledge";
 
-export type EngineKind = "desktop" | "browser" | "offline";
+export type EngineKind = "cloud" | "desktop" | "browser" | "offline";
 
 export interface ChatRequest {
   world: WorldId;
@@ -137,6 +137,62 @@ async function desktopChat(request: ChatRequest): Promise<ChatResult> {
   return { text, source: "desktop:" + source, firstTokenMs: firstToken, totalMs: performance.now() - started };
 }
 
+/* ---------------------------------------------------------------- cloud -- */
+
+export interface CloudStatus {
+  ok: boolean;
+  model?: string;
+}
+
+/** Whether the site's hosted model is reachable: answers with no download at all. */
+export async function probeCloud(timeoutMs = 20000): Promise<CloudStatus> {
+  try {
+    const response = await fetch("/api/chat", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) return { ok: false };
+    return await response.json();
+  } catch {
+    // A slow cold start is not a refusal: keep Live AI on. Each question
+    // still falls back to verified notes if the call itself fails.
+    return { ok: true };
+  }
+}
+
+async function cloudChat(request: ChatRequest): Promise<ChatResult> {
+  const started = performance.now();
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: request.signal,
+    body: JSON.stringify({
+      world: request.world, guide: request.guide, query: request.query, history: request.history.slice(-8),
+      focus: request.focus, visitorName: request.visitorName,
+    }),
+  });
+  if (!response.ok || !response.body) {
+    const detail = await response.json().catch(() => null);
+    throw new Error(detail?.error || `The hosted model answered ${response.status}.`);
+  }
+  const model = response.headers.get("X-Lumen-Model") ?? "hosted";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const splitter = new SentenceSplitter(request.onSentence);
+  let firstToken: number | null = null;
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const token = decoder.decode(value, { stream: true });
+    if (!token) continue;
+    firstToken ??= performance.now() - started;
+    text += token;
+    request.onDelta(token);
+    splitter.push(token);
+  }
+  splitter.flush();
+  if (!text.trim()) throw new Error("The hosted model returned an empty reply.");
+  return { text: text.trim(), source: "cloud:" + model, firstTokenMs: firstToken, totalMs: performance.now() - started };
+}
+
 /* -------------------------------------------------------------- browser -- */
 
 export const BROWSER_MODELS = [
@@ -250,6 +306,7 @@ async function offlineChat(request: ChatRequest): Promise<ChatResult> {
 }
 
 export function chat(kind: EngineKind, request: ChatRequest): Promise<ChatResult> {
+  if (kind === "cloud") return cloudChat(request);
   if (kind === "desktop") return desktopChat(request);
   if (kind === "browser" && browserEngine) return browserChat(request);
   return offlineChat(request);

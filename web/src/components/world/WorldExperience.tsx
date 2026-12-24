@@ -3,17 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowUp, BookOpen, Cpu, Eye, Laptop, Loader2, Mic, Square, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, BookOpen, Cpu, Eye, Footprints, Laptop, Loader2, MessageCircle, Mic, Sparkles, Square, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GUIDES, worldBySlug, type GuideId } from "@/lib/content";
-import { chat, hasCachedBrowserModel, loadBrowserModel, probeDesktop, webGpuSupport, type ChatResult, type EngineKind } from "@/lib/engine/engine";
+import { chat, loadBrowserModel, probeCloud, probeDesktop, type ChatResult, type EngineKind } from "@/lib/engine/engine";
 import { browserRecognitionAvailable, listenInBrowser, Speaker, transcribeWithRuntime, WavRecorder } from "@/lib/engine/voice";
 import { loadKokoro, onKokoro, kokoroState } from "@/lib/engine/kokoro";
 import type { Turn } from "@/lib/engine/knowledge";
 import { useHydrated } from "@/lib/use-hydrated";
 import { GuideAvatar } from "@/components/guide/GuideAvatar";
 import { preloadAvatar } from "@/components/guide/avatar-scene";
-import { EnginePanel, engineLabel, type EngineState } from "./EnginePanel";
+import { EnginePanel, engineLabel, fallbackKind, type EngineState } from "./EnginePanel";
+import { LiveWorld } from "./LiveWorld";
+import { WORLDS_3D } from "@/lib/worlds3d";
 
 interface Message {
   id: string;
@@ -119,9 +121,13 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
   const [notice, setNotice] = useState("");
   const [showEngine, setShowEngine] = useState(false);
   const [showExhibits, setShowExhibits] = useState(false);
+  const [exploring, setExploring] = useState(false);
+  const [worldLive, setWorldLive] = useState(false);
+  const hasWorld = Boolean(WORLDS_3D[world.id]);
   const [voices, setVoices] = useState(() => ({ state: kokoroState(), progress: 0 }));
   const [engine, setEngine] = useState<EngineState>({
-    kind: "offline",
+    kind: "cloud",
+    cloud: { ok: false, checking: true },
     desktop: { ok: false, checking: false },
     browser: { loading: false, progress: 0, text: "", ready: false },
   });
@@ -131,7 +137,7 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
   const stopBrowserListening = useRef<(() => void) | null>(null);
   const abort = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const engineKind = useRef<EngineKind>("offline");
+  const engineKind = useRef<EngineKind>("cloud");
   const desktopVoice = useRef(false);
 
   /* ------------------------------------------------------------ setup -- */
@@ -165,7 +171,7 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
     setEngine((e) => ({ ...e, browser: { ...e.browser, loading: true, error: undefined } }));
     loadBrowserModel((progress, text) => setEngine((e) => ({ ...e, browser: { ...e.browser, progress, text } })))
       .then(() => {
-        setEngine((e) => ({ ...e, kind: e.kind === "desktop" ? "desktop" : "browser", browser: { loading: false, progress: 1, text: "Ready", ready: true } }));
+        setEngine((e) => ({ ...e, kind: "browser", browser: { loading: false, progress: 1, text: "Ready", ready: true } }));
       })
       .catch((error: Error) =>
         setEngine((e) => ({ ...e, browser: { loading: false, progress: 0, text: "", ready: false, error: error.message || "The model couldn't start on this device." } })),
@@ -177,22 +183,25 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
     const status = await probeDesktop();
     setEngine((e) => ({
       ...e,
-      kind: status.ok && prefer ? "desktop" : e.kind === "desktop" && !status.ok ? (e.browser.ready ? "browser" : "offline") : e.kind,
+      kind: status.ok && prefer ? "desktop" : e.kind === "desktop" && !status.ok ? fallbackKind(e) : e.kind,
       desktop: { ok: status.ok, model: status.model, voice: status.voice, checking: false },
     }));
     return status.ok;
   }, []);
 
-  // Everything runs in the browser by default: the on-device model downloads
-  // in the background while verified notes answer instantly.
+  // The hosted model answers by default, with nothing to download. On-device
+  // AI and the desktop runtime are opt-in, remembered per browser.
   useEffect(() => {
     const preference = localStorage.getItem(ENGINE_KEY);
     (async () => {
-      if (preference === "desktop" && (await connectDesktop(true))) return;
-      if (preference === "offline") return;
-      const support = await webGpuSupport();
-      if (support.supported) loadBrowser();
-      else if (!(await hasCachedBrowserModel())) setEngine((e) => ({ ...e, browser: { ...e.browser, error: support.reason } }));
+      const status = await probeCloud();
+      setEngine((e) => ({
+        ...e,
+        cloud: { ok: status.ok, model: status.model, checking: false },
+        kind: preference === "offline" ? "offline" : e.kind === "cloud" && !status.ok ? fallbackKind({ ...e, cloud: { ok: false, checking: false } }) : e.kind,
+      }));
+      if (preference === "desktop") await connectDesktop(true);
+      else if (preference === "browser") loadBrowser();
     })();
   }, [connectDesktop, loadBrowser]);
 
@@ -249,13 +258,19 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (engine.kind === "desktop") {
-        setEngine((e) => ({ ...e, kind: e.browser.ready ? "browser" : "offline", desktop: { ...e.desktop, ok: false } }));
-        setNotice("Lost the desktop runtime — continuing in your browser.");
+        setEngine((e) => ({ ...e, desktop: { ...e.desktop, ok: false }, kind: fallbackKind({ ...e, desktop: { ...e.desktop, ok: false } }) }));
+        setNotice("Lost the desktop runtime — continuing online.");
+      } else if (engine.kind === "cloud" && engine.browser.ready) {
+        setNotice("The online guide is busy — answering on this device.");
+        patch((m) => ({ ...m, text: "" }));
+        result = await run("browser").catch(() => null);
       } else {
         setNotice((error as Error).message || "Something went wrong — answering from verified notes.");
       }
-      patch((m) => ({ ...m, text: "" }));
-      result = await run("offline").catch(() => null);
+      if (!result) {
+        patch((m) => ({ ...m, text: "" }));
+        result = await run("offline").catch(() => null);
+      }
     }
     if (controller.signal.aborted) return;
     patch((m) => ({ ...m, pending: false, text: clean(result?.text || m.text) || "Sorry — I lost my train of thought. Could you ask that again?", source: result?.source, ms: result?.firstTokenMs }));
@@ -371,12 +386,12 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
   const status = listening === "transcribing" ? "Understanding…" : listening ? "Listening…" : phase === "thinking" ? "Thinking…" : speaking ? "Speaking" : phase === "streaming" ? "Answering" : "Ready to talk";
   const busy = phase !== "idle";
   const showSuggestions = !busy && messages.filter((m) => m.role === "user").length < 2;
-  const EngineIcon = engine.kind === "desktop" ? Laptop : engine.kind === "browser" ? Cpu : BookOpen;
+  const EngineIcon = engine.kind === "cloud" ? Sparkles : engine.kind === "desktop" ? Laptop : engine.kind === "browser" ? Cpu : BookOpen;
   const explored = world.exhibits.filter((e) => found.includes(e.name)).length;
   const engineDetail = engine.browser.loading
     ? `Preparing on-device AI · ${Math.round(engine.browser.progress * 100)}%`
     : engine.kind === "offline"
-      ? engine.browser.error ? "Verified notes · on-device AI unavailable here" : "Verified notes"
+      ? "Verified notes"
       : label.detail;
   const voiceDetail = voices.state === "loading" ? `Neural voices · ${Math.round(voices.progress * 100)}%` : voices.state === "ready" ? "Neural voices on" : voices.state === "slow" ? "Browser voices" : "";
 
@@ -407,10 +422,24 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
     <main className="relative isolate flex h-svh flex-col overflow-hidden" style={{ ["--accent" as string]: world.accent }}>
       {/* ------------------------------------------------------ scene -- */}
       <div className="absolute inset-0 -z-20">
-        <Image src={world.scene} alt="" fill priority sizes="100vw" className="kenburns object-cover opacity-60" />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/30 via-ink/40 to-ink/90" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/60" />
-        <div className="vignette absolute inset-0" />
+        <Image src={world.scene} alt="" fill priority sizes="100vw" className={`kenburns object-cover transition-opacity duration-1000 ${worldLive ? "opacity-0" : "opacity-60"}`} />
+        {hasWorld && (
+          <LiveWorld
+            world={world.id}
+            accent={world.accent}
+            guide={guideId}
+            exhibits={world.exhibits.map((e) => e.name)}
+            mode={exploring ? "explore" : "talk"}
+            focus={null}
+            onHotspot={(name) => lookAt(name)}
+            onReady={() => setWorldLive(true)}
+          />
+        )}
+        <div className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${exploring ? "opacity-0" : "opacity-100"}`}>
+          <div className="absolute inset-0 bg-gradient-to-r from-ink/10 via-ink/25 to-ink/85" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/50" />
+        </div>
+        <div className={`vignette pointer-events-none absolute inset-0 transition-opacity duration-700 ${exploring ? "opacity-40" : "opacity-100"}`} />
       </div>
 
       {/* ---------------------------------------------------- top bar -- */}
@@ -423,8 +452,18 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
           <h1 className="display truncate text-xl font-light leading-tight sm:text-2xl">{world.title}</h1>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
+          {hasWorld && (
+            <button
+              onClick={() => setExploring((v) => !v)}
+              className={`flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${exploring ? "bg-paper text-ink hover:bg-white" : "glass text-paper hover:bg-white/10"}`}
+              style={exploring ? undefined : { boxShadow: `inset 0 0 0 1px ${world.accent}66` }}
+            >
+              {exploring ? <MessageCircle className="size-4" /> : <Footprints className="size-4" style={{ color: world.accent }} />}
+              <span className="hidden sm:inline">{exploring ? `Talk to ${guide.name.replace("Professor ", "")}` : "Walk around"}</span>
+            </button>
+          )}
           <button onClick={() => setShowEngine(true)} className="glass hidden items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-left transition hover:bg-white/10 md:flex">
-            <span className="grid size-7 place-items-center rounded-full bg-white/10 text-glow">{engine.desktop.checking || engine.browser.loading ? <Loader2 className="size-3.5 animate-spin" /> : <EngineIcon className="size-3.5" />}</span>
+            <span className="grid size-7 place-items-center rounded-full bg-white/10 text-glow">{engine.desktop.checking || engine.browser.loading || (engine.kind === "cloud" && engine.cloud.checking) ? <Loader2 className="size-3.5 animate-spin" /> : <EngineIcon className="size-3.5" />}</span>
             <span>
               <span className="block text-xs font-semibold">{engine.kind === "offline" ? "Knowledge mode" : label.title}</span>
               <span className="block max-w-[17rem] truncate text-[11px] text-paper/55">{engineDetail}{voiceDetail && ` · ${voiceDetail}`}</span>
@@ -444,9 +483,9 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
         </div>
       </header>
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[96rem] flex-1 flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:grid-rows-[minmax(0,1fr)] lg:gap-8">
+      <div className={`relative mx-auto flex min-h-0 w-full max-w-[96rem] flex-1 flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:grid-rows-[minmax(0,1fr)] lg:gap-8 ${exploring ? "pointer-events-none" : ""}`}>
         {/* ------------------------------------------------ guide stage -- */}
-        <section className="relative h-[30svh] shrink-0 lg:h-auto lg:min-h-0">
+        <section className={`relative h-[30svh] shrink-0 transition-all duration-700 lg:h-auto lg:min-h-0 ${exploring ? "pointer-events-none -translate-x-8 opacity-0" : "opacity-100"}`} aria-hidden={exploring}>
           <div className="absolute bottom-0 left-1/2 h-24 w-[70%] -translate-x-1/2 rounded-[50%] blur-2xl transition-opacity duration-500" style={{ background: `radial-gradient(closest-side, ${world.accent}55, transparent)`, opacity: speaking ? 1 : 0.6 }} />
           <AnimatePresence mode="wait">
             <motion.div key={guideId} initial={{ opacity: 0, x: -24, filter: "blur(10px)" }} animate={{ opacity: 1, x: 0, filter: "blur(0px)" }} exit={{ opacity: 0, x: 24, filter: "blur(10px)" }} transition={{ duration: 0.55, ease: EASE }} className="absolute inset-0">
@@ -505,7 +544,7 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
         </section>
 
         {/* ------------------------------------------------ conversation -- */}
-        <section className="glass relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl shadow-2xl shadow-black/50 lg:flex-none">
+        <section className={`glass pointer-events-auto relative flex min-h-0 flex-col overflow-hidden rounded-3xl shadow-2xl shadow-black/50 transition-all duration-700 lg:flex-none ${exploring ? "mt-auto h-[42svh] flex-none !bg-[#0b0b12]/85 lg:col-start-2 lg:h-[50svh] lg:self-end" : "flex-1"}`}>
           {engine.browser.loading && (
             <div className="border-b border-line px-4 py-2.5 sm:px-5">
               <div className="flex items-center justify-between text-[11px] text-paper/60">
@@ -515,9 +554,9 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, Math.round(engine.browser.progress * 100))}%`, background: world.accent }} /></div>
             </div>
           )}
-          {engine.kind === "offline" && !engine.browser.loading && engine.browser.error && (
+          {engine.kind === "offline" && !engine.browser.loading && !engine.cloud.checking && (localStorage.getItem(ENGINE_KEY) ?? "") !== "offline" && (
             <button onClick={() => setShowEngine(true)} className="border-b border-line px-4 py-2.5 text-left text-[11px] text-paper/65 transition hover:bg-white/[0.04] sm:px-5">
-              <span className="font-semibold text-glow">Knowledge mode.</span> This browser can&apos;t run the on-device model, so answers come from verified notes. Open in desktop Chrome or Edge for open conversation.
+              <span className="font-semibold text-glow">Knowledge mode.</span> Live AI is unavailable right now, so answers come from verified notes. Tap to choose another engine.
             </button>
           )}
 
@@ -614,13 +653,20 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
               )}
             </div>
             <p className="mt-2 px-1 text-center text-[10px] text-paper/40">
-              {guide.name} is a fictional AI guide and can make mistakes. Everything runs privately in your browser.
+              {guide.name} is a fictional AI guide and can make mistakes.{engine.kind === "cloud" ? " Live AI answers with a hosted open model." : engine.kind === "offline" ? " Answers come from verified notes." : " Everything runs on this device."}
             </p>
           </form>
         </section>
       </div>
 
       <AnimatePresence>
+        {exploring && (
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ delay: 0.6 }} className="glass pointer-events-none fixed left-1/2 top-20 z-30 hidden -translate-x-1/2 items-center gap-3 rounded-full px-5 py-2 text-xs text-paper/80 sm:flex">
+            <span><b className="text-paper">Drag</b> to look</span><span className="text-paper/30">·</span>
+            <span><b className="text-paper">W A S D</b> or <b className="text-paper">tap the ground</b> to walk</span><span className="text-paper/30">·</span>
+            <span>Tap a <b style={{ color: world.accent }}>marker</b> to ask {guide.name.replace("Professor ", "")}</span>
+          </motion.div>
+        )}
         {notice && (
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} className="glass fixed bottom-6 left-1/2 z-[80] -translate-x-1/2 rounded-full px-5 py-2.5 text-sm shadow-2xl" role="status">
             {notice}

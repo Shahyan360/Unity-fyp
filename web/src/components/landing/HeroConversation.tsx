@@ -71,7 +71,7 @@ export function HeroConversation() {
             <p className="truncate text-xs text-mute">{guide.role} · {current.world}</p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-white/5 px-2.5 py-1 text-[11px] text-paper/70">
-            <LiveDot color={current.accent} /> On-device
+            <LiveDot color={current.accent} /> Live AI
           </span>
         </div>
         <div className="flex min-h-[230px] flex-col gap-3 px-5 py-5">

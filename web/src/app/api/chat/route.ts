@@ -1,0 +1,136 @@
+// Hosted conversation: streams a reply from an open-weight model through the
+// Vercel AI Gateway. On Vercel the function authenticates with its own OIDC
+// token, so no API key is stored anywhere. LLM_BASE_URL / LLM_API_KEY /
+// LLM_MODELS can point it at any other OpenAI-compatible host instead.
+import { getVercelOidcToken } from "@vercel/oidc";
+import { GUIDES, worldById, type GuideId, type WorldId } from "@/lib/content";
+import { systemPrompt, type Turn } from "@/lib/engine/knowledge";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const BASE = (process.env.LLM_BASE_URL || "https://ai-gateway.vercel.sh/v1").replace(/\/+$/, "");
+const MODELS = (process.env.LLM_MODELS || "google/gemma-4-31b-it,meta/llama-3.3-70b,openai/gpt-oss-120b").split(",").map((m) => m.trim()).filter(Boolean);
+
+async function credential(): Promise<string | null> {
+  if (process.env.LLM_API_KEY) return process.env.LLM_API_KEY;
+  if (process.env.AI_GATEWAY_API_KEY) return process.env.AI_GATEWAY_API_KEY;
+  try {
+    return await getVercelOidcToken();
+  } catch {
+    return null;
+  }
+}
+
+/* Best-effort abuse guard per server instance: a burst limit per visitor. */
+const hits = new Map<string, number[]>();
+function limited(ip: string) {
+  const now = Date.now();
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 5000) hits.clear();
+  return recent.length > 20;
+}
+
+export async function GET() {
+  const token = await credential();
+  return Response.json({ ok: Boolean(token), model: MODELS[0] }, { headers: { "Cache-Control": "no-store" } });
+}
+
+interface Body {
+  world?: string;
+  guide?: string;
+  query?: string;
+  history?: Turn[];
+  focus?: string;
+  visitorName?: string;
+}
+
+export async function POST(request: Request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (limited(ip)) return Response.json({ error: "Too many questions at once — give it a few seconds." }, { status: 429 });
+
+  let body: Body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Bad request." }, { status: 400 });
+  }
+  const world = worldById(body.world ?? "");
+  const guide = body.guide && body.guide in GUIDES ? (body.guide as GuideId) : null;
+  const query = (body.query ?? "").toString().trim().slice(0, 600);
+  if (!world || !guide || !query) return Response.json({ error: "Bad request." }, { status: 400 });
+
+  const token = await credential();
+  if (!token) return Response.json({ error: "The hosted model isn't configured." }, { status: 503 });
+
+  const history = (Array.isArray(body.history) ? body.history : [])
+    .filter((t) => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string")
+    .slice(-8)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 800) }));
+  const messages = [
+    { role: "system", content: systemPrompt(world.id as WorldId, guide, query, { visitorName: body.visitorName?.slice(0, 40), focus: body.focus?.slice(0, 120) }) },
+    ...history,
+    { role: "user", content: query },
+  ];
+
+  // Try each model until one starts streaming.
+  let upstream: Response | null = null;
+  let used = "";
+  for (const model of MODELS) {
+    try {
+      const response = await fetch(`${BASE}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model, messages, stream: true, temperature: 0.4, top_p: 0.9, max_tokens: 220,
+          ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+        }),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
+      });
+      if (response.ok && response.body) {
+        upstream = response;
+        used = model;
+        break;
+      }
+      console.warn(`[chat] ${model} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    } catch (error) {
+      if (request.signal.aborted) return new Response(null, { status: 499 });
+      console.warn(`[chat] ${model} failed: ${(error as Error).message}`);
+    }
+  }
+  if (!upstream?.body) return Response.json({ error: "The hosted model is unavailable right now." }, { status: 502 });
+
+  // Re-emit the OpenAI SSE stream as plain text deltas.
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let pending = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        pending += decoder.decode(value, { stream: true });
+        const lines = pending.split("\n");
+        pending = lines.pop() ?? "";
+        for (const line of lines) {
+          const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+          if (!data || data === "[DONE]") continue;
+          try {
+            const token = JSON.parse(data).choices?.[0]?.delta?.content;
+            if (token) controller.enqueue(encoder.encode(token));
+          } catch {}
+        }
+      }
+      controller.close();
+    },
+    cancel() {
+      void reader.cancel();
+    },
+  });
+  return new Response(stream, {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Lumen-Model": used },
+  });
+}
