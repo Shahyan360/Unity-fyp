@@ -1,12 +1,15 @@
 # Lumen
 
-Lumen is an embodied AI learning experience: a walkable hub and four guided destinations (Ancient Rome, the Museum, the Classroom and the Café) where AI guides talk, listen and explore beside you. It has three parts, and all of them generate answers locally. There are no cloud AI calls and no API keys.
+Lumen is an embodied AI learning experience: a walkable hub and four guided destinations (Ancient Rome, the Museum, the Classroom and the Café) where AI guides talk, listen and explore beside you. It has three parts:
+
+- The desktop app and its local runtime generate every answer on your own computer, with no cloud AI calls.
+- The website answers through hosted open models by default, so visitors can start without downloading anything. It can switch to the desktop runtime, to on-device browser AI, or to offline knowledge.
 
 | Part | Folder | What it is |
 | --- | --- | --- |
 | Desktop 3D app | `Assets/` | Unity 6000.6.2f1 project with walkable worlds, embodied guides, voice in and out, and optional local accounts |
 | Local runtime | `embodied-ai-backend/` | Flask service: Qwen 3.5 2B through Ollama, Kokoro neural voices (Piper fallback), Whisper speech recognition, accounts and progress |
-| Website | `web/` | Next.js site with sign-up and sign-in, a progress dashboard, and every world as a voice-enabled chat. It runs on the desktop runtime, WebGPU on-device AI or offline knowledge. Deploys to Vercel; see [web/README.md](web/README.md). |
+| Website | `web/` | Next.js site at odyvia.vercel.app. A portal leads into five explorable three.js worlds with live 3D guides, plus a journal, postcards, quizzes and reading and motion settings. Live AI is the default: Gemma 4 31B, then gpt-oss-120b, through Vercel AI Gateway. Deploys to Vercel; see [web/README.md](web/README.md). |
 
 ## Run locally
 
@@ -55,3 +58,10 @@ For the browser target, see the [web release handoff](Docs/AI/WebRelease.md).
 For the latest local presentation build, fixes, test results and design references, see the [19 November delivery review](Docs/AI/DeliveryReview-2026-11-19.md). `Tools/Start-LumenDemo.ps1 -Player <path-to-Lumen.exe>` checks actual local generation and Piper before opening a player with separate presentation preferences.
 
 The [23 December upgrade notes](Docs/AI/Upgrade-2026-12-23.md) describe the website, accounts, the Kokoro voices, response-time work and the Unity interface and Rome changes, including what was and wasn't verified.
+
+The [24 December redesign](Docs/Redesign-2026-12-24/README.md) is the latest pass, and its folder holds the current product state. It covers:
+
+- The website's world screen, the guides, the Rome set pieces, the journal, postcards, the quiz and accessibility settings.
+- Performance work and the Unity Earth and board fixes.
+- Research, design direction, test results, measured performance, asset licences and deployment readiness.
+- An honest list of what is still open or untested.
