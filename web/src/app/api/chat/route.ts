@@ -44,9 +44,49 @@ function limited(ip: string) {
   return recent.length > 20;
 }
 
+/*
+ * Account-level refusals (401/402/403: no access, no credit, account not verified) affect every
+ * model, so they are remembered for a few minutes per server instance. The status check then says
+ * Live AI is unavailable and visitors start in Knowledge mode instead of failing over on every
+ * question. Rate limits, timeouts and provider errors are not refusals: Live AI stays on for those.
+ */
+const REFUSAL_MS = 5 * 60_000;
+const refusal = (status: number) => status === 401 || status === 402 || status === 403;
+let refusedUntil = 0;
+let refusedType = "";
+let checkedAt = 0;
+
+/** A one-token request to the first model, at most every few minutes per instance. */
+async function reachable(token: string): Promise<boolean> {
+  if (Date.now() < refusedUntil) return false;
+  if (Date.now() - checkedAt < REFUSAL_MS) return true;
+  checkedAt = Date.now();
+  try {
+    const response = await fetch(`${BASE}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: MODELS[0], messages: [{ role: "user", content: "Hi" }], max_tokens: 1 }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (refusal(response.status)) {
+      refusedUntil = Date.now() + REFUSAL_MS;
+      refusedType = errorType(await response.text());
+      return false;
+    }
+    await response.body?.cancel();
+  } catch {
+    // Slow or unreachable is not a refusal; each question still falls back if needed.
+  }
+  return true;
+}
+
 export async function GET() {
   const token = await credential();
-  return Response.json({ ok: Boolean(token), model: MODELS[0] }, { headers: { "Cache-Control": "no-store" } });
+  const ok = token ? await reachable(token) : false;
+  return Response.json(
+    { ok, model: MODELS[0], ...(ok ? {} : { reason: token ? refusedType || "refused" : "not_configured" }) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 interface Body {
@@ -117,7 +157,15 @@ export async function POST(request: Request) {
       failures.push({ model, status: 0, type: (error as Error).name === "TimeoutError" ? "timeout" : "network" });
     }
   }
-  if (!upstream?.body) return Response.json({ error: "The hosted model is unavailable right now.", failures }, { status: 502 });
+  if (!upstream?.body) {
+    if (failures.length && failures.every((f) => refusal(f.status))) {
+      refusedUntil = Date.now() + REFUSAL_MS;
+      refusedType = failures[0].type;
+      return Response.json({ error: "Live AI isn't available on this site right now.", failures }, { status: 503 });
+    }
+    return Response.json({ error: "The hosted model is unavailable right now.", failures }, { status: 502 });
+  }
+  refusedUntil = 0;
 
   // Re-emit the OpenAI SSE stream as plain text deltas.
   const reader = upstream.body.getReader();

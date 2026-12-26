@@ -157,6 +157,9 @@ export async function probeCloud(timeoutMs = 20000): Promise<CloudStatus> {
   }
 }
 
+/** The site's hosted model refused (not configured, no access or no credit), as opposed to being busy. */
+export class CloudRefused extends Error {}
+
 async function cloudChat(request: ChatRequest): Promise<ChatResult> {
   const started = performance.now();
   const response = await fetch("/api/chat", {
@@ -170,7 +173,8 @@ async function cloudChat(request: ChatRequest): Promise<ChatResult> {
   });
   if (!response.ok || !response.body) {
     const detail = await response.json().catch(() => null);
-    throw new Error(detail?.error || `The hosted model answered ${response.status}.`);
+    const message = detail?.error || `The hosted model answered ${response.status}.`;
+    throw response.status === 503 ? new CloudRefused(message) : new Error(message);
   }
   const model = response.headers.get("X-Lumen-Model") ?? "hosted";
   const reader = response.body.getReader();
@@ -293,7 +297,8 @@ async function browserChat(request: ChatRequest): Promise<ChatResult> {
 
 async function offlineChat(request: ChatRequest): Promise<ChatResult> {
   const started = performance.now();
-  const text = offlineAnswer(request.world, request.query, request.focus);
+  const previous = [...request.history].reverse().find((t) => t.role === "user")?.content;
+  const text = offlineAnswer(request.world, request.query, request.focus, previous);
   // Reveal at reading pace so the answer feels conversational.
   const words = text.split(/(\s+)/);
   for (const word of words) {

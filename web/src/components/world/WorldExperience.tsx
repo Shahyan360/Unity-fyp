@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GUIDES, WORLDS, worldBySlug, type GuideId, type World } from "@/lib/content";
-import { chat, loadBrowserModel, probeCloud, probeDesktop, type ChatResult, type EngineKind } from "@/lib/engine/engine";
+import { chat, CloudRefused, loadBrowserModel, probeCloud, probeDesktop, type ChatResult, type EngineKind } from "@/lib/engine/engine";
 import { browserRecognitionAvailable, listenInBrowser, sentences, Speaker, transcribeWithRuntime, WavRecorder } from "@/lib/engine/voice";
 import { loadKokoro, onKokoro, kokoroState, shouldAutoLoadVoices } from "@/lib/engine/kokoro";
 import type { Turn } from "@/lib/engine/knowledge";
@@ -369,10 +369,18 @@ function Experience({ slug, visitorName, signedIn, discovered }: Props) {
       if (engine.kind === "desktop") {
         setEngine((e) => ({ ...e, desktop: { ...e.desktop, ok: false }, kind: fallbackKind({ ...e, desktop: { ...e.desktop, ok: false } }) }));
         setNotice("Lost the desktop runtime — continuing online.");
-      } else if (engine.kind === "cloud" && engine.browser.ready) {
-        setNotice("The online guide is busy — answering on this device.");
-        patch((m) => ({ ...m, text: "" }));
-        result = await run("browser").catch(() => null);
+      } else if (engine.kind === "cloud") {
+        // A refusal (no access or credit) lasts: stop trying Live AI for this visit. Busy or slow
+        // answers only fall back for this one question.
+        const refused = error instanceof CloudRefused;
+        if (refused) setEngine((e) => ({ ...e, cloud: { ...e.cloud, ok: false }, kind: fallbackKind({ ...e, cloud: { ...e.cloud, ok: false } }) }));
+        if (engine.browser.ready) {
+          setNotice(refused ? "Live AI isn't available right now — answering on this device." : "The online guide is busy — answering on this device.");
+          patch((m) => ({ ...m, text: "" }));
+          result = await run("browser").catch(() => null);
+        } else {
+          setNotice(refused ? "Live AI isn't available on this site right now — answering from verified notes." : (error as Error).message || "Live AI didn't answer — replying from verified notes.");
+        }
       } else {
         setNotice((error as Error).message || "Live AI didn't answer — replying from verified notes.");
       }
