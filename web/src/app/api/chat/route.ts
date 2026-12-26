@@ -22,6 +22,17 @@ async function credential(): Promise<string | null> {
   }
 }
 
+/** The provider's machine-readable error type ("authentication_error", …), if it sent one. */
+function errorType(body: string): string {
+  try {
+    const error = JSON.parse(body)?.error;
+    const type = typeof error?.type === "string" ? error.type : typeof error?.code === "string" ? error.code : "";
+    return /^[a-z0-9_.-]{1,60}$/i.test(type) ? type : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 /* Best-effort abuse guard per server instance: a burst limit per visitor. */
 const hits = new Map<string, number[]>();
 function limited(ip: string) {
@@ -75,9 +86,12 @@ export async function POST(request: Request) {
     { role: "user", content: query },
   ];
 
-  // Try each model until one starts streaming.
+  // Try each model until one starts streaming. Failures are summarised for the response (HTTP
+  // status and the provider's error type only, never message text or credentials) so an
+  // operator can tell a missing model from an authorisation or billing refusal without logs.
   let upstream: Response | null = null;
   let used = "";
+  const failures: { model: string; status: number; type: string }[] = [];
   for (const model of MODELS) {
     try {
       const response = await fetch(`${BASE}/chat/completions`, {
@@ -94,13 +108,16 @@ export async function POST(request: Request) {
         used = model;
         break;
       }
-      console.warn(`[chat] ${model} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      const detail = (await response.text()).slice(0, 300);
+      console.warn(`[chat] ${model} answered ${response.status}: ${detail}`);
+      failures.push({ model, status: response.status, type: errorType(detail) });
     } catch (error) {
       if (request.signal.aborted) return new Response(null, { status: 499 });
       console.warn(`[chat] ${model} failed: ${(error as Error).message}`);
+      failures.push({ model, status: 0, type: (error as Error).name === "TimeoutError" ? "timeout" : "network" });
     }
   }
-  if (!upstream?.body) return Response.json({ error: "The hosted model is unavailable right now." }, { status: 502 });
+  if (!upstream?.body) return Response.json({ error: "The hosted model is unavailable right now.", failures }, { status: 502 });
 
   // Re-emit the OpenAI SSE stream as plain text deltas.
   const reader = upstream.body.getReader();
