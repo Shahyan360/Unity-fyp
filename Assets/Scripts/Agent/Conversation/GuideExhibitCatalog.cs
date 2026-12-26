@@ -158,8 +158,14 @@ public sealed class GuideExhibitCatalog : MonoBehaviour
     private Transform BuildNaturePreview()
     {
         Transform root = NewModel("Miniature Earth and plants");
-        MakeSphere(root, "Earth", new Vector3(-0.52f, 0.48f, 0f), 0.38f, new Color(0.23f, 0.56f, 0.92f));
-        MakeSphere(root, "Continent", new Vector3(-0.43f, 0.60f, -0.24f), 0.14f, new Color(0.3f, 0.72f, 0.39f));
+        Vector3 earthCentre = new Vector3(-0.52f, 0.48f, 0f);
+        const float earthRadius = 0.19f;
+        MakeSphere(root, "Earth", earthCentre, earthRadius * 2f, new Color(0.23f, 0.56f, 0.92f));
+        // Land masses are flattened patches set into the globe's surface. (The earlier single
+        // "Continent" sphere sat 0.28 m from the centre of a 0.19 m globe, floating beside it.)
+        MakeLand(root, earthCentre, earthRadius, new Vector3(0.35f, 0.45f, -0.82f), new Vector3(0.15f, 0.10f, 0.04f));
+        MakeLand(root, earthCentre, earthRadius, new Vector3(-0.55f, -0.05f, -0.83f), new Vector3(0.11f, 0.13f, 0.04f));
+        MakeLand(root, earthCentre, earthRadius, new Vector3(0.2f, -0.5f, -0.84f), new Vector3(0.09f, 0.07f, 0.035f));
         MakeBox(root, "Volcano slope", new Vector3(0.4f, 0.43f, 0f), new Vector3(0.54f, 0.62f, 0.54f), new Color(0.56f, 0.35f, 0.25f));
         MakeSphere(root, "Sunflower center", new Vector3(0.98f, 0.78f, 0f), 0.15f, new Color(0.46f, 0.25f, 0.11f));
         MakeBox(root, "Sunflower stem", new Vector3(0.98f, 0.42f, 0f), new Vector3(0.09f, 0.52f, 0.09f), new Color(0.22f, 0.63f, 0.30f));
@@ -181,6 +187,15 @@ public sealed class GuideExhibitCatalog : MonoBehaviour
     }
 
     private static Transform NewModel(string name) => new GameObject(name).transform;
+
+    private static void MakeLand(Transform parent, Vector3 centre, float radius, Vector3 direction, Vector3 size)
+    {
+        Vector3 normal = direction.normalized;
+        // Sink the patch so only its middle rises a few millimetres above the globe.
+        GameObject land = MakeSphere(parent, "Continent", centre + normal * (radius - size.z * 0.3f), 1f, new Color(0.3f, 0.66f, 0.36f));
+        land.transform.localScale = size;
+        land.transform.localRotation = Quaternion.LookRotation(normal);
+    }
 
     private static GameObject MakeSphere(Transform parent, string name, Vector3 position, float diameter, Color color)
     {

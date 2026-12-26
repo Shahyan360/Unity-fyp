@@ -29,6 +29,15 @@ public static class LumenClassroomFinishing
             if(changed)renderer.sharedMaterials=materials;
         }
         var dust=GameObject.Find("Dust");if(dust!=null)foreach(var particles in dust.GetComponentsInChildren<ParticleSystem>())particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        // The free board's palette face is a chroma-key green that pulls the eye; tint this board's own
+        // copy of the shared palette material (other props keep theirs) to a deep chalkboard green.
+        foreach(var board in Object.FindObjectsByType<MeshRenderer>().Where(r=>r.name.StartsWith("Board_2")||(r.transform.parent!=null&&r.transform.parent.name.StartsWith("Board_2"))))
+        {
+            if(board.sharedMaterial==null||board.sharedMaterial.name.StartsWith("Classroom chalkboard"))continue;
+            var slate=LumenRuntimeResources.Own(new Material(board.sharedMaterial){name="Classroom chalkboard slate"});
+            if(slate.HasProperty("_BaseColor"))slate.SetColor("_BaseColor",new Color(.42f,.46f,.43f));else slate.color=new Color(.42f,.46f,.43f);
+            board.sharedMaterial=slate;
+        }
     }
     private static Material Mat(string name,Color color)
     {
