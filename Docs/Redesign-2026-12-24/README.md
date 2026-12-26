@@ -12,7 +12,7 @@ It is written for the project owner and for anyone reviewing the work.
 
 | What | Location |
 |---|---|
-| Source changes | Repository `D:\Lumen-Unity-Project`, branch **`odyvia-redesign-20261224`** (from `5554b2a`). **Uncommitted**: 25 tracked files changed, 3 portraits renamed, and 16 new source and media files, plus this folder. |
+| Source changes | Repository `D:\Lumen-Unity-Project`, branch **`odyvia-redesign-20261224`** (from `5554b2a`), committed in six groups and pushed. `main` points to the same commit, `1902fdf`, which is live on odyvia.vercel.app ([09](09-Deployment-Readiness.md)). |
 | These documents | `D:\Lumen-Unity-Project\Docs\Redesign-2026-12-24\` |
 | Evidence: logs, screenshots, renders, measurements, test scripts | `D:\Lumen-Redesign-20261224\` (outside the repository) |
 | Guide build script (Blender) | `D:\Lumen-Redesign-20261224\characters\build_guide2.py` |
@@ -31,20 +31,22 @@ It is written for the project owner and for anyone reviewing the work.
 | 06 | [Test plan and results](06-Test-Plan-and-Results.md) | End-to-end checks (22/22 on the final build), labels, unit tests, Unity, visual checks |
 | 07 | [Performance](07-Performance.md) | Hardware, method and back-to-back measurements on GPU and software rendering |
 | 08 | [Assets and licences](08-Assets-and-Licences.md) | Provenance, hashes and licences of every changed asset and dependency |
-| 09 | [Deployment readiness](09-Deployment-Readiness.md) | State of the live site, environment, release steps, rollback, risks |
+| 09 | [Deployment](09-Deployment-Readiness.md) | What was released, the live site's state, how to turn Live AI on, environment, rollback, risks |
 
 ## Summary
 
 ### Done and verified
 
-- **No long download before use.** World pages now fetch 1.25–2.35 MB instead of 93–95 MB, because the 88 MB studio voices load only on request or on fast desktop links. Live AI answers immediately, with offline notes as the tested fallback.
+- **Live on odyvia.vercel.app** (commit `1902fdf`, 2026-12-26). On the live site, the pages, the five worlds in a browser and the accounts API were checked ([06](06-Test-Plan-and-Results.md#live-site-after-deployment-odyviavercelapp-2026-12-26)).
+- **No long download before use.** World pages now fetch 1.25–2.35 MB instead of 93–95 MB, because the 88 MB studio voices load only on request or on fast desktop links.
+- **Answers for every visitor.** Live AI is the first choice. When it is unavailable, the guides answer from verified notes (Knowledge mode) and say so. On the live site Live AI is currently refused (see below), so every world starts in Knowledge mode. All 20 suggestion chips get a note in Knowledge mode.
 - **World screen redesigned:**
   - Talk and Walk modes, with the guide framed beside a solid conversation panel.
   - Accessible sheets: focus trap, Esc, focus return.
   - Settings for text size, reduced motion, high contrast and voice, remembered per browser.
   - Keyboard shortcuts.
   - Travel by request.
-  - All covered by 22 automated checks on a production server, which **all pass** (`logs/e2e-prod-final5.txt`).
+  - All covered by 22 automated checks on a production server, which **all pass** on the deployed build (`logs/e2e-local-final6.txt`).
 - **New learning features:**
   - Guided discovery: the exhibit chips and the gaze chip with E to ask.
   - A journal with the guide's takeaways.
@@ -77,12 +79,12 @@ It is written for the project owner and for anyone reviewing the work.
 ### Not done, and why
 
 - **No fresh Windows build, no Unity acceptance suites, no WebGL build.** All three need the Unity licence: sign in to Unity Hub on this machine to unblock them.
-- **Not deployed.** odyvia.vercel.app still serves the old build. Pushing and deploying need your approval ([09](09-Deployment-Readiness.md)).
+- **Live AI is refused on the live site.** Vercel AI Gateway answers `customer_verification_required`: the Vercel team needs a payment method, and these models may need purchased credits. That is your decision; the steps are in [09](09-Deployment-Readiness.md#to-turn-live-ai-on). Until then visitors get Knowledge mode.
 - **Not tested:**
-  - Hosted models on the real Gateway.
+  - An answer from the hosted models, because they refuse.
   - Microphone and spoken output.
   - Phone share sheets.
-  - Accounts.
+  - The account forms in a browser. The accounts API passed on the live site.
   - Real phones, Safari and Firefox.
   - Screen readers.
 
@@ -90,8 +92,9 @@ It is written for the project owner and for anyone reviewing the work.
 
 ### Known open issues
 
-Twelve are listed in [05](05-Issues.md#open). The most visible:
+Fourteen are listed in [05](05-Issues.md#open); one more (O10, deployment) is closed. The most visible:
 
+- Live AI refused on the live site (O13); Knowledge mode can only return stored notes (O14).
 - Labels show through walls.
 - A small collar notch on Aurelius.
 - Slower world start-up than the baseline on software rendering.

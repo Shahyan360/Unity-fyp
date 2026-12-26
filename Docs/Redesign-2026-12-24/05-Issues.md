@@ -1,6 +1,6 @@
 # Issues and resolution report
 
-- **Status:** as of 2026-12-24 on branch `odyvia-redesign-20261224`.
+- **Status:** as of 2026-12-26 on branch `odyvia-redesign-20261224`, deployed to production (`odyvia.vercel.app`) at commit `1902fdf`.
 - **Paths:** evidence paths are relative to `D:\Lumen-Redesign-20261224\`.
 
 This list makes no claim that the build is free of bugs. It records:
@@ -22,7 +22,7 @@ This list makes no claim that the build is free of bugs. It records:
 | B6 | Earth preview: distracting green geometry | **Changed, not seen.** The floating green sphere is replaced by three flattened land patches on the globe (`GuideExhibitCatalog.cs`, `MakeLand`). | Compiles (Roslyn: 0 errors). The Unity editor would not start in batch mode (exit 198), so it was not rendered. Before: `baseline/earth-0.png` … `earth-3.png` |
 | B7 | Classroom board in chroma-key green | **Changed, not seen.** `Board_2c` gets its own slate-tinted material copy (`LumenClassroomFinishing.cs`). | Same as B6. Before: `baseline/green-board-crop.png` |
 | B8 | Visitors download for minutes before using the site | **Fixed.** The 88 MB studio voices no longer start at page load. They load on request, or 1.5 s after the world is live on a fast desktop link. | Bytes per world page: 93.2–94.6 MB in the baseline, 1.25–2.35 MB after (`perf/gpu-before`, `perf/gpu-after-final`) |
-| B9 | Answers must work for any visitor | **Done in code, tested against a stub.** Hosted Gemma 4 31B, falling back to gpt-oss-120b, then to verified notes offline. | e2e "typed question streams an answer" and "fallback: with Live AI down …". **The hosted models were not called in this pass:** no deploy and no OIDC token locally. |
+| B9 | Answers must work for any visitor | **Every visitor gets answers, but on the live site they come from verified notes only.** The chain is hosted Gemma 4 31B, then gpt-oss-120b, then verified notes (Knowledge mode). On the live site both hosted models refuse every request (O13), so worlds start in Knowledge mode. | Stub: e2e "typed question streams an answer" and "fallback: with Live AI down …" (22/22). Production: `logs/prod-knowledge.txt`, 5/5 worlds answer from notes with no page errors. **No answer from the hosted models has been seen yet.** |
 
 ## Found during the work and fixed
 
@@ -46,6 +46,8 @@ Each fix is described in [04-Implementation-Log §7](04-Implementation-Log.md#7-
 | F14 | A stale optimised still was served locally | Cleared `web/.next/cache/images`. This only affects local runs; a new deploy builds a fresh cache. |
 | F15 | Without graphics acceleration, the portal froze for 13–26 s after a world, while the live Kai's WebGL context was created | Back-to-portal click on software rendering: 18.8 s in the baseline, 3.1 s after (`logs/portal-click-ab.txt`). The portrait is shown instead (`screenshots/software-portrait/portal-sw.png`). |
 | F16 | The desktop runtime refused requests from the site's new domain: CORS allowed only `lumen-embodied-ai.vercel.app` | `odyvia.vercel.app` was added to the defaults. The extended test covers the new origin (allowed) and a look-alike (blocked); 179 passed (`logs/backend-pytest-final2.txt`). Not tried from the live site. |
+| F17 | On the live site every question went to the refusing hosted models first and then fell back, because the status check reported Live AI as available | The status check now makes a one-token request at most every 5 minutes per server instance, and a POST refused by every model returns 503. The world screen treats 503 as lasting for the visit. Production: `GET /api/chat` → `ok: false`, `reason: customer_verification_required`; worlds start in Knowledge mode with 0 Live AI requests (`logs/prod-knowledge.txt`). Local rehearsal against a refusing stub: `logs/refusal-flow-local3.txt`. |
+| F18 | Knowledge mode gave its canned "I can't generate a new answer" reply to 8 of the 20 suggestion chips, and to follow-ups such as "How many people could it hold?" | Added: follow-ups use the previous question; café prices; Courtyard questions (where to start, who Kai is); a looser one-word match inside a world that also searches the world facts; definitions win ties; a random note for "something interesting". Audit of all 20 chips with the real function: 0 canned replies. Production: 10 of 10 chip and typed questions answered from notes (`logs/prod-knowledge.txt`). |
 
 ## Open
 
@@ -60,9 +62,12 @@ Each fix is described in [04-Implementation-Log §7](04-Implementation-Log.md#7-
 | O7 | No voice speed control | Accessibility gap for some listeners | Add a rate setting for Kokoro and the browser's speech |
 | O8 | Café figures are crude primitives | Visual quality | Replace with Rocketbox avatars, seated |
 | O9 | Renderer detection on Firefox is best effort (`WEBGL_debug_renderer_info` may be hidden) | Software rendering may not be detected on Firefox; the frame-time governor still steps quality down | Test on Firefox |
-| O10 | Nothing is deployed. odyvia.vercel.app still serves the old build. | Visitors see the old site | See [09-Deployment-Readiness](09-Deployment-Readiness.md); needs your approval |
+| O10 | **Closed 2026-12-26.** The redesign is deployed to odyvia.vercel.app. | — | See [09-Deployment-Readiness](09-Deployment-Readiness.md) |
 | O11 | The 55 C# compiler warnings in the Unity scripts were not reviewed one by one | Low | Review once Unity opens |
 | O12 | kokoro-js depends on espeak-ng (GPLv3) through its phonemiser | Licence obligations if the bundle is redistributed | Check before any distribution outside the web app ([08](08-Assets-and-Licences.md)) |
+| O13 | **Live AI is refused on the live site.** Vercel AI Gateway answers both models with `403 customer_verification_required`. Vercel's FAQ says the team must add a valid payment method before it can use the free credits. Gemma 4 31B and gpt-oss-120b are not listed as free-tier models, so purchased credits may be needed as well. | Visitors get Knowledge mode only: facts from verified notes, no free conversation. The site says so. | Your decision, because it involves payment: add a payment method under the team's AI Gateway settings in Vercel. Or set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODELS` to another OpenAI-compatible provider. Within 5 minutes of the Gateway accepting requests, the site switches back to Live AI by itself. |
+| O14 | Knowledge mode can only return a stored note. "Which object is the oldest?" gets the note on dating methods. A question no note covers, such as "Where is the Mona Lisa?", gets the canned reply with two suggestions. Follow-ups are understood only for a landmark the previous question named. | Some questions get a related note rather than an answer | Live AI (O13) answers these. More notes can be added in `embodied-ai-backend/data/knowledge/` and synced with `npm run sync-knowledge`. |
+| O15 | The site sends no Content-Security-Policy header. It does send HSTS, `nosniff`, a referrer policy, `X-Frame-Options` and a permissions policy. CSP was never configured, so this is not a regression. | Hardening gap: less protection if a script injection were ever found | Add a CSP in `web/next.config.ts` that allows the Hugging Face voice CDN and WebAssembly, then re-run the e2e checks |
 
 ## Not tested
 
@@ -70,11 +75,11 @@ These are untested, not known to be broken.
 
 | Area | Why not |
 |---|---|
-| Hosted AI answers on Vercel (Gemma 4, gpt-oss) | No deploy in this pass and no OIDC token locally. All tests used a local OpenAI-compatible stub. |
+| Hosted AI answers on Vercel (Gemma 4, gpt-oss) | Called from the live site, but every request was refused (O13), so no hosted answer has been seen. Streaming was tested only against a local OpenAI-compatible stub. |
 | Microphone input and speech recognition | Headless browser; no microphone |
 | Spoken output (Kokoro and the browser's speech) heard by a person | Headless; audio was not listened to |
 | The system share sheet (`navigator.share`) on a phone | Headless Edge has no share target. The Download and Copy link fallbacks were tested. |
-| Accounts: sign-up, log-in, progress sync | Not changed in this pass and not re-tested |
+| Accounts in the browser (sign-up form, Settings) | The API passed a round trip on production: sign-up, session, saving a discovery, sign-out, a wrong password refused, sign-in, the discovery kept, deletion, and sign-in refused after deletion. 10/10 passed, with a throwaway `example.com` account that was then deleted (`logs/prod-accounts-roundtrip.txt`). The forms themselves were not driven in a browser. |
 | Unity: the desktop client at runtime, a fresh Windows build, the acceptance suites, a WebGL build | No Unity licence on this machine (batch exit 198) |
 | Real phones and tablets | Only a 390 × 844 viewport in desktop Edge |
 | Safari and Firefox | Only Edge (Chromium) |

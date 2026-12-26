@@ -21,32 +21,32 @@ A passing automated check is not a visual verification. Section 6 lists what was
 
 ## 2. End-to-end flow (production server)
 
-**Final run:** `logs/e2e-prod-final5.txt`, screenshots in `screenshots/e2e-prod-final5/`.
+**Final run:** `logs/e2e-local-final6.txt`, screenshots in `screenshots/e2e-final6/`. This is the deployed build (`1902fdf`), served locally with `next start` against the stub.
 
-- **Result: 22 of 22 passed in 390 s.**
-- The CPU was at 94 % when the run started, from other applications.
+- **Result: 22 of 22 passed.**
+- The details below are from this run. The previous final run (`logs/e2e-prod-final5.txt`, 22/22 in 390 s, CPU at 94 % from other applications) is in the run history.
 
 | # | Check | Result and measured detail |
 |---|---|---|
-| 1 | Rome: world becomes live | PASS. 31.2 s from navigation on SwiftShader under load. GPU timings are in 07. |
+| 1 | Rome: world becomes live | PASS. 29.1 s from navigation on SwiftShader under load. GPU timings are in 07. |
 | 2 | Rome: greeting visible | PASS |
-| 3 | Rome: typed question streams an answer | PASS. First words after 0.9 s, full reply after 1.81 s, including the stub's 400 ms delay. |
+| 3 | Rome: typed question streams an answer | PASS. First words after 0.9 s, full reply after 1.75 s, including the stub's 400 ms delay. |
 | 4 | Asking about an exhibit records a discovery and frames it | PASS. "Journal: 1 of 5 landmarks discovered"; back-to-guide chip shown. |
 | 5 | Journal: J opens it and shows the takeaway | PASS |
 | 6 | Postcard made on the device, with share fallbacks | PASS. 1080 × 1350 image; buttons Share, Download, Copy link. |
 | 7 | Quiz: three questions with feedback and a score | PASS. Feedback on 3 of 3; score screen. |
-| 8 | Sheet: Esc closes it | PASS. Gone after 1.24 s, including the exit animation. |
+| 8 | Sheet: Esc closes it | PASS. Gone after 1.46 s, including the exit animation. |
 | 9 | Settings: keyboard focus is trapped in the open sheet | PASS. 30 of 30 tab stops stayed inside. |
 | 10 | Settings: text size, reduced motion and contrast apply | PASS. `xl`, `reduce`, `high`; chat text 19 px. |
 | 11 | Settings are saved in this browser | PASS |
 | 12 | Help: ? opens the controls sheet | PASS |
-| 13 | Walk: T right after closing a sheet switches to walking, and W moves | PASS. 3.6 m in 2 s of W. |
+| 13 | Walk: T right after closing a sheet switches to walking, and W moves | PASS. 5.4 m in 2 s of W. |
 | 14 | Walk: the amphitheatre's outer wall stops the visitor | PASS. Stopped at ellipse e = 1.094; the wall face is at 1.09. |
 | 15 | Walk: the gaze chip appears, and E asks about it | PASS. "Looking at Arena performance"; new reply. Landed at (0.0, 1.6, 3.4), not inside a wall. |
 | 16 | Travel: "take me to the museum" goes there | PASS |
 | 17 | Portal offers to continue the last world | PASS. "Continue in the Museum". |
 | 18 | Desktop: no uncaught page errors | PASS |
-| 19 | Fallback: with Live AI down, answers come from verified notes | PASS. Notice shown; reply "Flavian Amphitheatre, opened AD 80 under Titus; about 50,000 spectators." |
+| 19 | Fallback: with Live AI down, answers come from verified notes | PASS. Notice shown; reply "The real Colosseum opened in AD 80 under Titus, seated roughly 50,000, and according to its reconstructed dedication …" |
 | 20 | Mobile (390 × 844): greeting visible, one scrolling chip row, no sideways scroll | PASS. Page overflow 0 px. |
 | 21 | Mobile: tap targets at least 24 px (WCAG 2.2 SC 2.5.8) | PASS. None under 24 px. |
 | 22 | Mobile: a reply is readable on screen | PASS |
@@ -63,9 +63,25 @@ Failures are kept here, not hidden.
 | `logs/e2e-prod-final2.txt` | production, after the skeleton and shader fixes | 22/22 | — |
 | `logs/e2e-prod-final3.txt` | production, opaque sheets | 22/22 | One screenshot (`06-settings.png`) caught a translucent sheet frame under load. It could not be reproduced (O6). |
 | `logs/e2e-prod-final4.txt` | production, label declutter | 21/22 | Portal "Continue in" timed out. A real problem on software rendering: the live Kai's WebGL context took 13–26 s to create after a world. Fixed (F15). |
-| `logs/e2e-prod-final5.txt` | production, **final build** | **22/22** | — |
+| `logs/e2e-prod-final5.txt` | production, build released first (`c4d990b`) | 22/22 | — |
+| `logs/e2e-local-final6.txt` | production, **deployed build** `1902fdf` (Live AI refusal handling, Knowledge mode answers) | **22/22** | — |
 
 The tests themselves were also tightened along the way. The wall test now requires e ≤ 1.12 after walking until still, and the walk, wall and gaze checks read the camera position from the `?qa=1` test hook.
+
+### Live site after deployment (odyvia.vercel.app, 2026-12-26)
+
+The live site's hosted models refuse every request (05, O13), so the scripted run above, which expects the stub's answers, cannot run there. These checks ran against the live site instead.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Pages | 200 for `/`, `/about`, `/privacy`, `/download`, `/login`, `/signup` and the five worlds (`/world/hub`, `ancient-rome`, `museum`, `classroom`, `cafe`); 404 for an unknown world | Command output in this session |
+| Health | `/api/health` → `{"status":"ok","service":"lumen-web","accounts":"postgres"}` | Same |
+| Live AI status | `GET /api/chat` → `ok: false`, `reason: customer_verification_required` | Same |
+| Live AI question | `POST /api/chat` → 503 "Live AI isn't available on this site right now", with both models listed as 403 `customer_verification_required` | Same |
+| Five worlds in a browser (headless Edge, SwiftShader) | **5/5.** Each started in Knowledge mode, made 0 requests to Live AI, raised no page errors, and answered a suggestion chip and a typed question from verified notes (10 of 10 answers, no canned reply). Live in 5.8–9.6 s. | `logs/prod-knowledge.txt`, `screenshots/prod-knowledge/` |
+| Accounts API | **10/10.** Sign-up, session, a discovery saved, sign-out, a wrong password refused, sign-in, the discovery kept, deletion, and sign-in refused after deletion. A throwaway `example.com` account was used and deleted. | `logs/prod-accounts-roundtrip.txt` |
+
+The refusal handling was also rehearsed locally against a stub that refuses like the Gateway. With the status known, worlds start in Knowledge mode and make 0 requests. If the status is stale, the first question makes 1 request, shows "isn't available" and switches to Knowledge mode; the next question makes none (`logs/refusal-flow-local3.txt`, `screenshots/live-ai-refused-2/`).
 
 ## 3. Landmark labels
 
@@ -87,7 +103,8 @@ The tests themselves were also tightened along the way. The wall test now requir
 |---|---|---|
 | `tsc --noEmit` | 0 errors | Run after every change, the last on 2026-12-26 |
 | ESLint | 0 problems | Same |
-| `next build` (production, Turbopack) | Exit 0, 19 routes | `logs/web-build-final7.txt` |
+| `next build` (production, Turbopack) | Exit 0, 19 routes | `logs/web-build-final10.txt` (deployed build) |
+| Knowledge mode answers | All 20 suggestion chips answered by a note (8 got the canned reply before); the follow-up "How many people could it hold?" after a Colosseum question returns the Colosseum note; 16 other questions spot-checked, including off-topic ones, which get the canned reply instead of a wrong note | `suggestion_audit.cjs` and `offline_extra.cjs`, run on the real `offlineAnswer` with jiti |
 | Backend pytest | 179 passed in 30.67 s, after the CORS origin change (one existing test extended). Earlier final: 179 in 22.94 s; baseline 179 in 18.11 s. | `logs/backend-pytest-final2.txt`, `logs/backend-pytest-final.txt`, `baseline/backend-pytest.txt` |
 | Secret scan | 0 matches in 32 changed or new repo text files and 105 evidence text files | Patterns: Google, OpenAI and Vercel key formats, private-key headers, JWTs, database URLs with passwords, `*_API_KEY=` assignments |
 
@@ -115,16 +132,18 @@ Unity's acceptance suites, a fresh Windows build and a WebGL build were **not ru
 | Portal: live Kai on GPU; portrait faded at the chest on software | `screenshots/software-portrait/portal-gpu.png`, `portal-sw.png` |
 | Kai live, baseline against final (unchanged) | `screenshots/kai-hair/kai-hair-baseline-vs-new.png` |
 | Every step of the final e2e run | `screenshots/e2e-prod-final5/` (18 images) |
+| Live site in Knowledge mode: the Courtyard and the café | `screenshots/prod-knowledge/hub.png`, `cafe.png` |
+| Refusal notice and Knowledge mode after a stale status (local) | `screenshots/live-ai-refused-2/b_cold_instance.png` |
 | World stills used by the portal and loading screens | `screenshots/stills-final/` |
 
 ## 7. Not tested
 
 See [05-Issues → Not tested](05-Issues.md#not-tested). In short:
 
-- Hosted models on Vercel.
+- An answer from the hosted models (refused on the live site).
 - Microphone and spoken output.
 - OS share sheets.
-- Accounts.
+- The account forms in a browser (the API was tested on the live site).
 - Unity at runtime, and its builds.
 - Real phones, Safari and Firefox.
 - Screen readers.

@@ -3,7 +3,7 @@
 Lumen is an embodied AI learning experience: a walkable hub and four guided destinations (Ancient Rome, the Museum, the Classroom and the Café) where AI guides talk, listen and explore beside you. It has three parts:
 
 - The desktop app and its local runtime generate every answer on your own computer, with no cloud AI calls.
-- The website answers through hosted open models by default, so visitors can start without downloading anything. It can switch to the desktop runtime, to on-device browser AI, or to offline knowledge.
+- The website answers through hosted open models by default, so visitors can start without downloading anything. When the hosted models are unavailable, it answers from verified notes and says so. It can also switch to the desktop runtime or to on-device browser AI.
 
 | Part | Folder | What it is |
 | --- | --- | --- |
