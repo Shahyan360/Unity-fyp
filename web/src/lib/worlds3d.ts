@@ -16,14 +16,29 @@ export interface World3D {
   /** Where exploring starts. */
   spawn: { pos: V3; look: V3 };
   bounds: { min: [number, number]; max: [number, number] };
-  /** Where the guide waits in the world. */
+  /** Where the first guide waits in the world. */
   guide: { pos: V3; faceTo: V3 };
+  /** Extra guides in the same world, by guide id. */
+  guides?: Record<string, { pos: V3; faceTo: V3 }>;
+  /** Which side of the guide the conversation camera stands on (1 = guide's left). */
+  talkSide?: 1 | -1;
   /** Exhibit name (from content.ts) -> marker position. */
   hotspots: Record<string, V3>;
   /** Stand-ins for exhibits with no model in the scene. */
-  standins?: "plinth" | "holo";
+  standins?: "plinth" | "holo" | "portal";
   /** Simple walls the camera can't walk through: [x, z, radius]. */
   blockers?: [number, number, number][];
+  /** Elliptical walls around the origin (x = a·e, z = b·e), solid for inner < e < outer except within the gap (degrees of the ellipse parameter). */
+  rings?: { a: number; b: number; inner: number; outer: number; gap?: [number, number] }[];
+  /** Raised floors (ellipses around the origin) the visitor's eye height follows. */
+  floors?: { a: number; b: number; y: number }[];
+  /** Fixed camera views for exhibits a default shot can't reach (inside a building, say).
+   *  `walk` is where a walking visitor is taken instead, when `pos` isn't somewhere you can stand. */
+  views?: Record<string, { pos: V3; look: V3; walk?: V3 }>;
+  /** Converted scene parts to leave out, by object-name pattern. */
+  hide?: string;
+  /** Hand-built set pieces added to the converted scene. */
+  setPieces?: "rome";
 }
 
 export const WORLDS_3D: Partial<Record<WorldId, World3D>> = {
@@ -37,14 +52,29 @@ export const WORLDS_3D: Partial<Record<WorldId, World3D>> = {
     talk: { pos: [6, 2.4, -27], look: [0, 4, 0] },
     spawn: { pos: [0, 1.65, -30], look: [0, 3, 0] },
     bounds: { min: [-40, -38], max: [40, 38] },
-    guide: { pos: [-2.6, 0, -23], faceTo: [0, 0, -30] },
-    blockers: [[0, 0, 11.5]],
+    // Both guides wait between the river landing and the amphitheatre, facing the
+    // visitor, so the conversation camera sees the Colosseum behind them.
+    guide: { pos: [2.3, 0, -20.6], faceTo: [-0.4, 0, -30] },
+    guides: { lucius: { pos: [-2.7, 0, -21.2], faceTo: [0.6, 0, -30] } },
+    // The amphitheatre: walk in through the north arch, along the aisle, onto the sand.
+    rings: [
+      { a: 12.8, b: 8.9, inner: 0.84, outer: 1.09, gap: [81, 99] },
+      { a: 12.8, b: 8.9, inner: 0.43, outer: 0.84, gap: [84, 96] },
+    ],
+    floors: [{ a: 2.6, b: 1.9, y: 0.89 }],
+    hide: "^Arcade_Shadow",
+    setPieces: "rome",
+    views: {
+      // Talking: from the lowest seats. Walking: down on the sand, by the north gate.
+      "Arena performance": { pos: [0, 4.9, -6.4], look: [0, 1.3, 0.4], walk: [0, 1.65, 3.4] },
+      Aqueduct: { pos: [37, 1.9, 18], look: [45, 6.5, 2] },
+    },
     hotspots: {
       "The Colosseum": [0, 7.5, -12],
       "The Forum": [0, 5.5, 15],
-      "Market stalls": [8, 3.2, -10],
-      Aqueduct: [20, 6, 17],
-      "Arena performance": [0, 2, 0],
+      "Market stalls": [17, 3.6, -22],
+      Aqueduct: [45, 9, 4],
+      "Arena performance": [0, 2.2, 0],
     },
   },
   cafe: {
@@ -120,7 +150,13 @@ export const WORLDS_3D: Partial<Record<WorldId, World3D>> = {
     talk: { pos: [-4.2, 2.2, -11], look: [0, 3, 0] },
     spawn: { pos: [0, 1.65, -11], look: [0, 2.4, 0] },
     bounds: { min: [-10, -11.5], max: [10, -0.5] },
-    guide: { pos: [-1.4, 0, -6], faceTo: [0, 0, -12] },
-    hotspots: {},
+    guide: { pos: [-1.2, 0, -7.4], faceTo: [0.5, 0, -12] },
+    standins: "portal",
+    hotspots: {
+      "Ancient Rome": [-6.6, 2.9, -3.4],
+      "The Museum": [-2.3, 2.9, -2.6],
+      "The Classroom": [2.3, 2.9, -2.6],
+      "The Café": [6.6, 2.9, -3.4],
+    },
   },
 };

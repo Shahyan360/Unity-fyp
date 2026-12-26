@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { GUIDES, type GuideId } from "@/lib/content";
 import type { Framing } from "./avatar-scene";
 
-export const guideModel = (id: GuideId) => `/guides/${id}.glb`;
+import { guideModel } from "@/lib/guide-assets";
+import { knownSoftware } from "@/lib/gpu";
+export { guideModel };
 
 type Props = {
   guide: GuideId;
@@ -38,7 +40,8 @@ export function GuideAvatar({ guide, level = silent, listening = false, framing 
     let disposed = false;
     let unmount: (() => void) | null = null;
     const el = host.current;
-    if (!el) return;
+    // Known software WebGL in this browser: keep the portrait and skip creating a context at all.
+    if (!el || knownSoftware()) return;
     import("./avatar-scene")
       .then(({ mountAvatar }) =>
         mountAvatar(el, {
@@ -73,7 +76,11 @@ export function GuideAvatar({ guide, level = silent, listening = false, framing 
         fill
         priority={priority}
         sizes="(max-width: 1024px) 80vw, 40vw"
-        className={`pointer-events-none object-contain object-bottom transition-opacity duration-700 ${ready ? "opacity-0" : "opacity-100"} ${framing === "half" ? "scale-[0.82] origin-bottom" : ""}`}
+        className={`pointer-events-none object-contain object-bottom transition-opacity duration-700 ${ready ? "opacity-0" : "opacity-100"} ${
+          // The portrait is a bust: in a half-body stage it fades out at the chest instead of
+          // ending in a hard edge behind the captions and buttons below it.
+          framing === "half" ? "origin-bottom scale-[0.82] [mask-image:linear-gradient(to_bottom,#000_62%,transparent_92%)]" : ""
+        }`}
       />
     </div>
   );

@@ -6,6 +6,9 @@ import { kokoroSpeak, kokoroState } from "./kokoro";
 
 export type VoiceMode = "desktop" | "kokoro" | "browser";
 
+/** Splits text into sentences so speech can start after the first one. */
+export const sentences = (text: string) => text.match(/[^.!?]+[.!?]+\S*\s*|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
+
 /* ------------------------------------------------------------- speaking -- */
 
 type Item = { text: string; guide: GuideId };

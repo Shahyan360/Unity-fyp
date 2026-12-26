@@ -6,10 +6,10 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "sw
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], display: "swap", axes: ["opsz", "SOFT"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://lumen-embodied-ai.vercel.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://odyvia.vercel.app"),
   title: { default: "Lumen — Learn by talking to the world", template: "%s · Lumen" },
   description:
-    "Lumen is an embodied AI learning experience. Walk ancient Rome, explore a museum, learn science and practise conversation with AI guides that run privately on your own device.",
+    "Lumen is an embodied AI learning experience. Walk ancient Rome, explore a museum, learn science and practise conversation with AI guides — in any modern browser, with nothing to install.",
   applicationName: "Lumen",
   openGraph: {
     title: "Lumen — Learn by talking to the world",

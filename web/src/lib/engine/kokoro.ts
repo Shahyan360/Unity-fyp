@@ -69,6 +69,34 @@ function send(message: Record<string, unknown>): Promise<Reply | null> {
   });
 }
 
+/** Approximate download for the neural voice model (model_quantized.onnx). */
+export const STUDIO_VOICES_MB = 88;
+
+/**
+ * Neural voices are optional. They download automatically only when the visitor
+ * opted in, or on a fast, unmetered desktop connection; everyone else hears the
+ * browser's own voices straight away and can switch studio voices on in Settings.
+ */
+export function shouldAutoLoadVoices(): boolean {
+  if (typeof navigator === "undefined") return false;
+  let pref: string | undefined;
+  try {
+    pref = JSON.parse(localStorage.getItem("lumen.prefs") ?? "{}")?.studioVoices;
+  } catch {
+    pref = undefined;
+  }
+  if (pref === "on") return true;
+  if (pref === "off") return false;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number }; deviceMemory?: number };
+  const c = nav.connection;
+  if (c?.saveData) return false;
+  if (c?.effectiveType && c.effectiveType !== "4g") return false;
+  if (typeof c?.downlink === "number" && c.downlink > 0 && c.downlink < 5) return false;
+  if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) return false;
+  if (nav.deviceMemory && nav.deviceMemory < 4) return false;
+  return true;
+}
+
 /** Starts loading the voice model. Resolves true once neural voices are usable. */
 export function loadKokoro(): Promise<boolean> {
   if (state === "ready") return Promise.resolve(true);

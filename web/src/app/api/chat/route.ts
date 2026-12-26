@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const BASE = (process.env.LLM_BASE_URL || "https://ai-gateway.vercel.sh/v1").replace(/\/+$/, "");
-const MODELS = (process.env.LLM_MODELS || "google/gemma-4-31b-it,meta/llama-3.3-70b,openai/gpt-oss-120b").split(",").map((m) => m.trim()).filter(Boolean);
+const MODELS = (process.env.LLM_MODELS || "google/gemma-4-31b-it,openai/gpt-oss-120b").split(",").map((m) => m.trim()).filter(Boolean);
 
 async function credential(): Promise<string | null> {
   if (process.env.LLM_API_KEY) return process.env.LLM_API_KEY;

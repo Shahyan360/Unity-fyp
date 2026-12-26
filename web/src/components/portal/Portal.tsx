@@ -4,15 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, MessageCircle, Play, Square, UserRound } from "lucide-react";
+import { ArrowRight, History, MessageCircle, Play, Square, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GUIDES, HUB, WORLDS, type World } from "@/lib/content";
+import { GUIDES, HUB, WORLDS, worldBySlug, type World } from "@/lib/content";
 import { Logo } from "@/components/Brand";
 import { GuideAvatar } from "@/components/guide/GuideAvatar";
-import { Speaker } from "@/lib/engine/voice";
-import { loadKokoro } from "@/lib/engine/kokoro";
+import { sentences, Speaker } from "@/lib/engine/voice";
+import { loadKokoro, shouldAutoLoadVoices } from "@/lib/engine/kokoro";
+import { foundCount, lastVisit } from "@/lib/journal";
+import { applyPrefs } from "@/lib/prefs";
 import { useHydrated } from "@/lib/use-hydrated";
-import { sentences } from "@/components/world/WorldExperience";
 
 type Props = { name: string | null };
 
@@ -41,9 +42,12 @@ export function Portal({ name }: Props) {
   const greeting = first ? `Welcome back, ${first}. Where shall we go today? Step through any portal, or just talk to me.` : kai.greeting;
 
   useEffect(() => {
+    applyPrefs();
     speaker.current = new Speaker(() => "kokoro", setSpeaking);
-    // Warm up the neural voices on the first interaction, ready for the worlds.
-    const warm = () => void loadKokoro();
+    // Warm up studio voices on the first interaction, where the connection allows it.
+    const warm = () => {
+      if (shouldAutoLoadVoices()) void loadKokoro();
+    };
     window.addEventListener("pointerdown", warm, { once: true });
     return () => {
       window.removeEventListener("pointerdown", warm);
@@ -67,6 +71,8 @@ export function Portal({ name }: Props) {
   }
 
   const bubble = hover ? line(hover) : greeting;
+  const last = hydrated ? lastVisit() : null;
+  const resume = last ? worldBySlug(last.slug) : undefined;
 
   return (
     <main className="relative isolate h-svh min-h-[640px] overflow-hidden bg-ink text-paper">
@@ -156,7 +162,7 @@ export function Portal({ name }: Props) {
               style={{ ...place.style, ["--accent" as string]: world.accent }}
               aria-label={`Enter ${world.title} with ${guideNames(world)}`}
             >
-              <PortalArch world={world} />
+              <PortalArch world={world} found={hydrated ? foundCount(world.id) : 0} />
             </motion.button>
           );
         })}
@@ -174,14 +180,19 @@ export function Portal({ name }: Props) {
       {/* ---------------------------------------------- bottom dock -- */}
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1, duration: 0.8, ease: EASE }} className="absolute inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2.5 px-4 lg:bottom-7">
         <div className="flex items-center gap-2">
-          <Link href={`/world/${HUB.slug}`} className="inline-flex items-center gap-2 rounded-full bg-paper px-5 py-3 text-sm font-semibold text-ink shadow-[0_10px_40px_-10px_rgba(242,194,107,0.6)] transition hover:bg-white">
+          <Link href={`/world/${HUB.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 py-3 text-sm font-semibold text-ink shadow-[0_10px_40px_-10px_rgba(242,194,107,0.6)] transition hover:bg-white">
             <MessageCircle className="size-4" /> Talk to Kai
           </Link>
+          {resume && resume.id !== HUB.id && (
+            <button onClick={() => enter(resume)} className="glass inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-3 text-sm transition hover:bg-white/10">
+              <History className="size-4" style={{ color: resume.accent }} /> Continue in {resume.title.replace(/^The /, "the ")}
+            </button>
+          )}
           <button onClick={hearKai} className="glass inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm transition hover:bg-white/10 lg:hidden">
             {speaking ? <Square className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />} Hear Kai
           </button>
         </div>
-        <p className="hidden text-xs text-paper/45 lg:block">Choose a portal to step inside · runs entirely in your browser</p>
+        <p className="hidden text-xs text-paper/55 lg:block">Choose a portal to step inside · free in your browser, nothing to install</p>
       </motion.div>
 
       {/* --------------------------------------------- enter transition -- */}
@@ -206,7 +217,7 @@ export function Portal({ name }: Props) {
   );
 }
 
-function PortalArch({ world, compact = false }: { world: World; compact?: boolean }) {
+function PortalArch({ world, compact = false, found = 0 }: { world: World; compact?: boolean; found?: number }) {
   return (
     <span className="relative flex size-full flex-col">
       <span className="relative flex-1">
@@ -228,7 +239,12 @@ function PortalArch({ world, compact = false }: { world: World; compact?: boolea
       <span className={`block text-center ${compact ? "mt-1.5" : "mt-3"}`}>
         {!compact && <span className="block text-[10px] font-semibold uppercase tracking-[0.24em]" style={{ color: world.accent }}>{world.kicker}</span>}
         <span className={`display block font-light leading-tight ${compact ? "text-sm" : "mt-0.5 text-xl"}`}>{world.title.replace(/^The /, "")}</span>
-        {!compact && <span className="mt-0.5 block text-xs text-paper/50">with {guideNames(world)}</span>}
+        {!compact && <span className="mt-0.5 block text-xs text-paper/60">with {guideNames(world)}</span>}
+        {!compact && found > 0 && (
+          <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-paper/80">
+            <span className="size-1.5 rounded-full" style={{ background: world.accent }} /> {Math.min(found, world.exhibits.length)}/{world.exhibits.length} {world.exhibitLabel.toLowerCase()}
+          </span>
+        )}
       </span>
     </span>
   );
