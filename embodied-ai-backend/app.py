@@ -765,10 +765,11 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
-    # The hosted Lumen web app may use this computer's runtime when the visitor
-    # starts it; every other website stays blocked by the origin boundary.
+    # The hosted Lumen web app (odyvia.vercel.app, formerly lumen-embodied-ai.vercel.app) may use
+    # this computer's runtime when the visitor starts it; every other website stays blocked by the
+    # origin boundary.
     web_origins = {o.strip().rstrip("/") for o in (app.config["WEB_ORIGIN"] + "," + os.getenv(
-        "LUMEN_WEB_ORIGINS", "https://lumen-embodied-ai.vercel.app")).split(",") if o.strip()}
+        "LUMEN_WEB_ORIGINS", "https://odyvia.vercel.app,https://lumen-embodied-ai.vercel.app")).split(",") if o.strip()}
     app.config["WEB_ORIGINS"] = web_origins
     CORS(app, resources={r"/*": {"origins": [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$", *sorted(web_origins)]}},
          allow_headers=["Content-Type", "Authorization"], methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],

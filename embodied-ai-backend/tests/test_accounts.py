@@ -124,5 +124,12 @@ def test_hosted_web_origin_may_reach_the_local_runtime_but_others_may_not(client
     assert allowed.status_code == 200
     assert allowed.headers.get("Access-Control-Allow-Private-Network") == "true"
     assert allowed.headers.get("Access-Control-Allow-Origin") == "https://lumen-embodied-ai.vercel.app"
+    current = client.options("/auth/me", headers={"Origin": "https://odyvia.vercel.app",
+                                                  "Access-Control-Request-Method": "GET",
+                                                  "Access-Control-Request-Private-Network": "true"})
+    assert current.status_code == 200
+    assert current.headers.get("Access-Control-Allow-Origin") == "https://odyvia.vercel.app"
     blocked = client.get("/health", headers={"Origin": "https://evil.example"})
     assert blocked.status_code == 403
+    lookalike = client.get("/health", headers={"Origin": "https://odyvia.vercel.app.evil.example"})
+    assert lookalike.status_code == 403
