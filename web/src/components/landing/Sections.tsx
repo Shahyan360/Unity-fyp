@@ -210,7 +210,7 @@ export function Private() {
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-glow">Open models, your choice</p>
           <h2 className="display text-balance mt-4 text-4xl font-light sm:text-5xl">Instant by default. Private when you want it.</h2>
           <p className="mt-6 text-lg leading-relaxed text-paper/65">
-            Guides answer with open-weight language models. Live AI streams replies from a hosted model in about a second on any device; on-device AI
+            Guides answer with open-weight language models. Live AI streams replies from a hosted model within a few seconds on any device; on-device AI
             and the desktop app run the same family of models entirely on your own computer.
           </p>
           <ul className="mt-8 space-y-4">

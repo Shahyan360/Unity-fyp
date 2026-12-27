@@ -7,7 +7,11 @@ export const metadata: Metadata = { title: "Privacy", description: "What Lumen s
 const sections = [
   {
     title: "How your questions are answered",
-    body: "By default, Live AI sends the question you type or say, plus the last few turns of that conversation, to an open-weight language model hosted through Vercel's AI Gateway, and streams the reply back. Lumen does not store your conversations on its servers, and microphone audio is transcribed by your browser, not by Lumen. For full privacy, choose on-device AI or the desktop runtime in any world: then nothing you ask leaves your computer.",
+    body: "By default, Live AI sends the question you type or say, plus the last few turns of that conversation and the guide's instructions, to Google's Gemini API, which runs the open-weight Gemma 4 model and streams the reply back. If you are signed in, the name you chose is included so the guide can address you; your email and account details are never sent. Lumen does not store your conversations on its servers, and microphone audio is transcribed by your browser, not by Lumen. For full privacy, choose on-device AI or the desktop runtime in any world: then nothing you ask leaves your computer.",
+  },
+  {
+    title: "Google's free service",
+    body: "Lumen uses the free tier of the Gemini API. Under Google's terms for unpaid services, Google may use what is sent to improve its products, and people may review it, so please don't type personal or sensitive information into a guide. When Google's free capacity is busy, the guides answer from Lumen's verified notes instead and say so.",
   },
   {
     title: "What your account stores",
@@ -47,7 +51,7 @@ export default function PrivacyPage() {
             </section>
           ))}
         </div>
-        <p className="mt-14 text-sm text-mute">Last updated 23 December 2026.</p>
+        <p className="mt-14 text-sm text-mute">Last updated 27 December 2026.</p>
       </main>
       <Footer />
     </>

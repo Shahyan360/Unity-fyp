@@ -21,7 +21,10 @@ export function fallbackKind(state: EngineState): EngineKind {
 }
 
 const modelName = (id?: string) =>
-  ({ "google/gemma-4-31b-it": "Gemma 4 · 31B", "meta/llama-3.3-70b": "Llama 3.3 · 70B", "openai/gpt-oss-120b": "gpt-oss · 120B" })[id ?? ""] ?? "Open model";
+  ({
+    "gemma-4-26b-a4b-it": "Gemma 4 · 26B", "gemma-4-31b-it": "Gemma 4 · 31B", "google/gemma-4-31b-it": "Gemma 4 · 31B",
+    "meta/llama-3.3-70b": "Llama 3.3 · 70B", "openai/gpt-oss-120b": "gpt-oss · 120B",
+  })[id ?? ""] ?? "Open model";
 
 export function engineLabel(state: EngineState) {
   if (state.kind === "cloud") return { title: "Live AI", detail: state.cloud.checking ? "Connecting…" : `${modelName(state.cloud.model)} · instant, nothing to install` };
@@ -77,7 +80,7 @@ export function EnginePanel({ state, onClose, onSelect, onRetryDesktop, onLoadBr
         <div className="mt-6 space-y-3">
           {option("cloud", <Sparkles className="size-4.5" />, "Live AI",
             state.cloud.checking ? <>Connecting…</> : state.cloud.ok
-              ? <>{modelName(state.cloud.model)}, an open-weight model hosted for Lumen. Answers start in about a second on any device — nothing to download. Grounded in each world&apos;s verified notes.</>
+              ? <>{modelName(state.cloud.model)}, an open-weight model on Google&apos;s free Gemini API. Answers start within a few seconds on any device — nothing to download. Grounded in each world&apos;s verified notes, which also answer when the free service is busy.</>
               : <>The hosted model isn&apos;t reachable right now. Verified notes and on-device AI still work.</>,
             state.cloud.ok)}
           {option("desktop", <Laptop className="size-4.5" />, "Lumen desktop runtime",
