@@ -40,3 +40,5 @@ Thumbs.db
 Runtime/Piper/
 embodied-ai-backend/runtime/neural-speech*.wav
 embodied-ai-backend/runtime/models/
+# Acceptance-run evidence (screenshots, logs); large and machine-specific
+/runs/
