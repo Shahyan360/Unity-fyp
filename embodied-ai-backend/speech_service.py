@@ -62,7 +62,7 @@ class SpeechService:
             segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
                 condition_on_previous_text=False, temperature=0, vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 300},
-                initial_prompt="A visitor speaking to Kai, Orion, Professor Theo, Maya, Aurelius or Lucius in a museum, Ancient Rome, science classroom or cafe.")
+                initial_prompt="A visitor speaking to Adam, Omar, Professor Hassan, Maya, Aurelius or Lucius in a museum, Ancient Rome, science classroom or cafe.")
             accepted = [s.text.strip() for s in segments if s.no_speech_prob < .65 and s.avg_logprob > -1.15]
             self.error = ""
             return {"text": " ".join(accepted), "duration": duration,

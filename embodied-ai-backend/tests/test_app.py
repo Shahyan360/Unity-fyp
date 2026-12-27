@@ -28,7 +28,7 @@ def test_social_coaching_starts_with_a_real_prompt():
     client = create_app({"TESTING": True}).test_client()
     response = client.post("/coaching/start", json={"mode": "interview"})
     assert response.status_code == 200
-    assert "achievement" in response.get_json()["prompt"].lower()
+    assert "about yourself" in response.get_json()["prompt"].lower()
 
 
 def test_explicit_request_switches_to_authored_world_and_mentions_do_not():
@@ -137,7 +137,7 @@ def test_museum_artifact_explanations_are_curated_and_fast(monkeypatch):
 def test_greetings_reply_without_waiting_for_local_model(monkeypatch):
     monkeypatch.setattr("app.call_ollama", lambda *args: (_ for _ in ()).throw(AssertionError("Small talk should be instant.")))
     data = create_app({"TESTING": True}).test_client().post("/chat", json={"query": "Hello!", "scenario": "general_assistant"}).get_json()
-    assert data["response"].startswith("Hi!")
+    assert data["response"].startswith("Hey!")
     assert data["offline"] is False
 
 
@@ -146,7 +146,7 @@ def test_greeting_with_how_are_you_is_fast_without_ollama(monkeypatch):
     client = create_app({"TESTING": True}).test_client()
     for query in ("Hi, how are you today?", "How are you doing today?"):
         data = client.post("/chat", json={"query": query, "scenario": "general_assistant"}).get_json()
-        assert "doing well" in data["response"].lower()
+        assert "i’m good" in data["response"].lower()
         assert data["offline"] is False
 
 

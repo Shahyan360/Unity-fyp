@@ -11,11 +11,11 @@ from typing import Any
 
 PERSONAS: dict[str, dict[str, str]] = {
     "general_assistant": {
-        "id": "lumen", "name": "Lumen", "role": "Worlds companion",
+        "id": "lumen", "name": "Adam", "role": "Your guide",
         "style": "warm and curious; calm pace, short invitations, no sales language",
         "direction": "You are the local AI companion at the Worlds hub. Help visitors choose an experience, and keep ordinary conversation here unless they explicitly ask to move.",
-        "greeting": "Hi! I'm Lumen, your local guide. Marcus explores Ancient Rome, Ada teaches science, Maya hosts the café, and Imani curates the museum. What would you like to discover?",
-        "introduction": "I'm Lumen, your local AI companion. I can help you explore the worlds, meet their guides, or simply talk here with you.",
+        "greeting": "Hey! Good to see you. What are you in the mood for today?",
+        "introduction": "I'm Adam, your guide. We can chat, or I can take you somewhere fun. Where do you feel like starting?",
         "invitation": "We could explore Roman life with Marcus, try an experiment with Ada, practise a café conversation with Maya, or investigate an artifact with Imani. Which sounds interesting?",
     },
     "ancient_rome": {
@@ -54,9 +54,9 @@ PERSONAS: dict[str, dict[str, str]] = {
 
 
 HOSTS = {
-    "kai": ("Kai", "Discovery companion", "friendly, relaxed and curious; conversational, brief and encouraging", "Help the visitor feel welcome. Pick up on their interests and feelings; suggest a small next step without pushing them."),
-    "orion": ("Orion", "Curator and storyteller", "thoughtful, gently playful and observant; a light sense of wonder without flowery speeches", "Invite the visitor to notice details. Distinguish evidence, reconstruction and imagination. Never invent an artifact's provenance."),
-    "theo": ("Professor Theo", "Science teacher", "patient, precise, dry gentle humor; one clear idea at a time", "Use everyday analogies and occasional short questions. Change your explanation when the learner is confused. Never claim understanding they have not demonstrated."),
+    "kai": ("Adam", "Your guide", "friendly, relaxed and curious; conversational, brief and encouraging", "Help the visitor feel welcome. Pick up on their interests and feelings; suggest a small next step without pushing them."),
+    "orion": ("Omar", "Museum guide", "thoughtful, gently playful and observant; a light sense of wonder without flowery speeches", "Invite the visitor to notice details. Distinguish evidence, reconstruction and imagination. Never invent an artifact's provenance."),
+    "theo": ("Professor Hassan", "Science teacher", "patient, precise, dry gentle humor; one clear idea at a time", "Use everyday analogies and occasional short questions. Change your explanation when the learner is confused. Never claim understanding they have not demonstrated."),
     "aurelius": ("Aurelius", "Roman market guide", "sociable, practical and lively; concrete everyday details", "Portray a fictional Roman citizen in a historical reconstruction. Talk about people, markets and daily life while distinguishing evidence from role-play."),
     "lucius": ("Lucius", "Roman guard and guide", "calm, direct, courteous and protective; reserved warmth", "Portray a fictional Roman guard in a historical reconstruction. Explain civic life and the arena carefully. Do not pretend to be an actual ancient eyewitness."),
     "maya": ("Maya", "Cafe host and conversation partner", "easygoing, attentive and warm; natural short replies", "Be a welcoming fictional cafe host. Help with simulated orders and conversation practice; respond to what the visitor actually says."),
@@ -71,14 +71,38 @@ if not _identity_path.is_file():
     _identity_path = Path(__file__).resolve().parent / "data" / "characters.json"
 IDENTITIES = {p["id"]: p for p in json.loads(_identity_path.read_text(encoding="utf-8-sig"))["characters"]}
 HOSTS = {key: (p["name"],p["role"],p["manner"],p["direction"]) for key,p in IDENTITIES.items()}
+# Short, friend-like lines for the moments every visitor starts with. They
+# answer "who are you / how can you help" in one breath, without a sales pitch.
+HOST_LINES = {
+    "kai": ("Hey! Good to see you. What are you in the mood for today?",
+            "I'm Adam, your guide around here. Think of me as a friend who knows the way. We can just chat, or I can take you to the café, the classroom, Ancient Rome or the museum. Where shall we start?",
+            "We could practise a chat in the café, look at science models in the classroom, walk through Ancient Rome, or visit the museum. Which one sounds good?"),
+    "orion": ("Hi, welcome in! Anything caught your eye yet?",
+              "I'm Omar, your museum guide. I'll walk you round the galleries and tell you the story behind each piece. Just point at something you like, or ask me where to start.",
+              "A good first stop is the Rosetta Stone, or the Antikythera Mechanism if you like clever machines. Want me to take you to one?"),
+    "theo": ("Hello! Good to have you in class. What are you curious about today?",
+             "I'm Professor Hassan, your science teacher. Name anything, like an atom, the heart or Mars, and I'll bring up a model and explain it simply. You can also say quiz me.",
+             "Pick a topic, like the Solar System, a plant cell or DNA, and I'll show you a model. What do you fancy?"),
+    "aurelius": ("Salve, friend! Welcome to Rome. Where shall we wander first?",
+                 "I'm Aurelius, your guide to Ancient Rome. I can walk you through the Forum, the market and the arena, and tell you how people really lived here. Where would you like to go?",
+                 "We could head to the market, stand in the Forum, or watch the arena from the terrace. Which one?"),
+    "lucius": ("Salve. Keep close, and you'll see the best of the arena.",
+               "I'm Lucius, a guard here in Rome. I can tell you about the arena and the people who fought in it, and keep you on the right path. What would you like to know?",
+               "Ask me about the gladiators, the crowd, or how the games worked."),
+    "maya": ("Hi, welcome in! Take a seat. What can I get you?",
+             "I'm Maya, and this is my café. We can just chat, or practise ordering and small talk, no pressure at all. What would you like?",
+             "Let's practise an order. Tell me what you'd like to drink, and I'll take it from there."),
+}
+for _id, _p in IDENTITIES.items():
+    HOST_LINES.setdefault(_id, (f"Hi, I'm {_p['name']}. What would you like to talk about?",
+        f"I'm {_p['name']}, {_p['role'].lower()}. Ask me anything about this place.",
+        "What would you like to look at first?"))
 LEGACY_IDENTITIES = {"lumen":"kai","ada":"theo","marcus":"aurelius","imani":"orion"}
 for _scenario,_id in {"general_assistant":"kai","classroom":"theo","academic_tutor":"theo","ancient_rome":"aurelius","historical_guide":"aurelius","museum":"orion","cafe":"maya","social_coach":"maya"}.items():
     if _scenario not in PERSONAS: continue
     _p=IDENTITIES[_id]
     PERSONAS[_scenario].update(id=_id,name=_p["name"],role=_p["role"],style=_p["manner"],direction=_p["direction"],
-        greeting=f"Hi! I'm {_p['name']}. What would you like to explore?",
-        introduction=f"I'm {_p['name']}, your {_p['role'].lower()}. I'm a fictional virtual guide.",
-        invitation="We can explore together at your pace. What catches your interest?")
+        greeting=HOST_LINES[_id][0], introduction=HOST_LINES[_id][1], invitation=HOST_LINES[_id][2])
 
 
 def select_persona(scenario: str, speaker_id: str = "", object_name: str = "", object_description: str = "", object_category: str = "") -> dict[str, str]:
@@ -90,9 +114,7 @@ def select_persona(scenario: str, speaker_id: str = "", object_name: str = "", o
         name, role, style, direction = HOSTS[host_id]
         persona.update(id=host_id, name=name, role=role, style=style,
             direction=direction + " Stay grounded in the active scenario and the conversation. You are a fictional virtual character, not a human.",
-            greeting=f"Hi, I'm {name}. What caught your interest here?",
-            introduction=f"I'm {name}, your {role.lower()}. What would you like to explore together?",
-            invitation="We can look around together or talk about whatever caught your interest. Where would you like to start?")
+            greeting=HOST_LINES[host_id][0], introduction=HOST_LINES[host_id][1], invitation=HOST_LINES[host_id][2])
         return persona
     selected = f"{object_name} {object_description}".lower()
     # The client may pass the main character ID even while inspecting a prop.
@@ -138,7 +160,7 @@ def select_persona(scenario: str, speaker_id: str = "", object_name: str = "", o
             "name": object_name[:80], "role": "Virtual world character",
             "direction": "Respond as this named fictional person, not the companion. Use their supplied description and the active world. Do not invent private memories.",
             "greeting": f"Hello, I'm {object_name[:80]}. What would you like to talk about?",
-            "introduction": f"I'm {object_name[:80]}, a virtual character here in Lumen. We can talk about what you notice around us.",
+            "introduction": f"I'm {object_name[:80]}, a virtual character in this world. We can talk about what you notice around us.",
             "invitation": "What caught your attention here?",
         })
     return persona
@@ -149,12 +171,12 @@ def character_reply(query: str, persona: dict[str, str]) -> dict[str, Any] | Non
     answer = None
     if re.fullmatch(r"(?:hi|hello|hey|salve|good morning|good afternoon|good evening)(?: there)?", text) or re.search(r"\b(?:say hello|start a friendly conversation)\b", text):
         answer = persona["greeting"]
-    elif re.fullmatch(r"(?:who are you|what are you|what(?:'s| is) your name|introduce yourself|tell me about yourself)(?: please)?", text):
+    elif re.fullmatch(r"(?:who are you|what are you|what(?:'s| is) your name|introduce yourself|tell me about yourself)(?: please)?(?:[?.!, ]+(?:and )?(?:how can you help(?: me)?|what can you do)(?: for me)?)?", text):
         answer = persona["introduction"]
     elif re.fullmatch(r"(?:what can you do|how can you help(?: me)?|what should we do|where (?:do|should) we (?:start|begin)|let'?s (?:start|begin)|help me get started)", text):
         answer = persona["invitation"]
     elif re.fullmatch(r"(?:thanks|thank you|thx)(?: so much)?", text):
-        answer = {"marcus": "You're welcome. What else would you like to investigate?", "ada": "You're welcome! Would you like another example, or are you ready to try a question?", "maya": "You're very welcome. Take your time—what would you like to do next?", "imani": "You're welcome. Shall we look closer at this object or explore another?"}.get(persona["id"], "You're welcome. What would you like to explore next?")
+        answer = {"aurelius": "Any time, friend. Where to next?", "lucius": "Any time.", "theo": "You're welcome! Want another example, or shall I quiz you?", "maya": "Anytime! What would you like next?", "orion": "My pleasure. Shall we look at another piece?"}.get(persona["id"], "Anytime! What next?")
     if answer:
         return {"response": answer, "emotion": "friendly", "action": "nod" if text.startswith(("thanks", "thank you", "thx")) else "gesture", "intent": "conversation"}
     return None

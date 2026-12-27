@@ -7,6 +7,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 import wave
 import requests
@@ -22,21 +23,75 @@ import re
 KOKORO_VOICES = {"kai": "am_michael", "orion": "bm_fable", "theo": "bm_george", "aurelius": "am_fenrir",
                  "lucius": "bm_daniel", "maya": "af_heart"}
 VCTK_TO_CHARACTER = {"p226": "kai", "p237": "orion", "p227": "theo", "p245": "aurelius", "p243": "lucius", "p229": "maya"}
-# Unnamed people in the worlds get a stable voice from this pool.
-KOKORO_POOL = ("af_bella", "am_puck", "bf_emma", "am_eric", "af_nicole", "bm_lewis", "af_sarah", "am_liam", "bf_isabella")
+# People the visitor talks to in the worlds get a stable voice of their own,
+# never one of the guides' voices, so a resident never sounds like the guide.
+KOKORO_MALE_POOL = ("am_puck", "am_eric", "am_liam", "bm_lewis", "am_onyx", "am_echo", "am_adam")
+KOKORO_FEMALE_POOL = ("af_bella", "bf_emma", "af_nicole", "af_sarah", "bf_isabella", "af_aoede", "bf_lily")
+KOKORO_POOL = KOKORO_MALE_POOL + KOKORO_FEMALE_POOL
+# Unity labels a person's voice p229 when it should be female, p226 otherwise.
+FEMALE_SPEAKER_LABELS = {"p229"}
 KOKORO_SPEED = {"theo": .97, "orion": .95, "lucius": .96, "maya": 1.03, "kai": 1.04, "aurelius": 1.0}
+
+
+def _stable_index(key: str, size: int) -> int:
+    return sum((i + 1) * ord(c) for i, c in enumerate(key)) % size
 
 
 def kokoro_voice_for(speaker_id: str, speaker_label: str, object_name: str = "") -> str:
     character = (speaker_id or "").lower().strip()
-    if character not in KOKORO_VOICES:
-        character = VCTK_TO_CHARACTER.get(speaker_label, character)
     if character in KOKORO_VOICES:
         return KOKORO_VOICES[character]
-    key = (speaker_id or "") + (object_name or "")
-    if not key:
-        return KOKORO_VOICES["kai"]
-    return KOKORO_POOL[sum(map(ord, key)) % len(KOKORO_POOL)]
+    person = (object_name or "").strip()
+    if person and person.lower() not in {"guide", "your guide"}:
+        pool = KOKORO_FEMALE_POOL if speaker_label in FEMALE_SPEAKER_LABELS else KOKORO_MALE_POOL
+        return pool[_stable_index(person.lower(), len(pool))]
+    character = VCTK_TO_CHARACTER.get(speaker_label, character)
+    if character in KOKORO_VOICES:
+        return KOKORO_VOICES[character]
+    return KOKORO_VOICES["kai"]
+
+
+def kokoro_speed_for(character: str, object_name: str = "") -> float:
+    if character in KOKORO_SPEED:
+        return KOKORO_SPEED[character]
+    person = (object_name or "").strip().lower()
+    # A small, stable pace difference so two residents sharing a pool voice still differ.
+    return (0.94, 0.97, 1.0, 1.03, 1.06)[_stable_index(person, 5)] if person else 1.0
+
+
+def speech_chunks(text: str, minimum_words: int = 6, split_above_words: int = 12) -> list[str]:
+    """Mirror of SpeechOutputController.SpeechChunks in the player, so replies voiced
+    ahead of time are found in the cache under the same pieces the player requests."""
+    chunks: list[str] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        if not sentence.strip():
+            continue
+        if len(sentence.split(" ")) <= split_above_words:
+            chunks.append(sentence.strip())
+            continue
+        current = ""
+        for clause in re.split(r"(?<=[,;:\u2014])\s+", sentence):
+            current = (current + " " if current else "") + clause.strip()
+            if len(current.split(" ")) >= minimum_words:
+                chunks.append(current)
+                current = ""
+        if current:
+            if chunks and len(current.split(" ")) < 3:
+                chunks[-1] += " " + current
+            else:
+                chunks.append(current)
+    if not chunks:
+        chunks.append(text.strip())
+    merged: list[str] = []
+    for chunk in chunks:
+        if merged and len(merged[-1].split(" ")) + len(chunk.split(" ")) <= split_above_words:
+            merged[-1] += " " + chunk
+        else:
+            merged.append(chunk)
+    first = re.match(r"^((?:\S+\s+){2,6}?\S+[,;:\u2014])\s+(.+)$", merged[0]) if merged else None
+    if first and len(first.group(2).split(" ")) >= 3:
+        merged[0:1] = [first.group(1), first.group(2)]
+    return merged
 
 
 def speakable(text: str) -> str:
@@ -91,6 +146,11 @@ class KokoroEngine:
         # serves each request on a new thread, which re-created them every time
         # (about +0.9 s per sentence). One resident worker thread reuses them.
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kokoro")
+        # Fixed replies (greetings, introductions) are voiced once and kept, so the
+        # first thing a visitor hears starts at once instead of after synthesis.
+        self.cache: OrderedDict[tuple[str, str, float], bytes] = OrderedDict()
+        self.cache_limit = 160
+        self.live_requests = 0
 
     @property
     def available(self) -> bool:
@@ -159,11 +219,44 @@ class KokoroEngine:
             pass
         return Kokoro(str(self.model), str(self.voices)), "cpu"
 
-    def synthesize(self, text: str, voice: str, speed: float = 1.0) -> bytes:
-        lang = "en-gb" if voice.startswith(("bf_", "bm_")) else "en-us"
+    def synthesize(self, text: str, voice: str, speed: float = 1.0, live: bool = True) -> bytes:
         prepared = speakable(text)
-        samples, rate = self.worker.submit(self.engine.create, prepared, voice=voice, speed=speed, lang=lang).result(timeout=30)
-        return wav_bytes(samples, rate)
+        key = (prepared, voice, round(speed, 3))
+        with self.lock:
+            cached = self.cache.get(key)
+            if cached is not None:
+                self.cache.move_to_end(key)
+                return cached
+        lang = "en-gb" if voice.startswith(("bf_", "bm_")) else "en-us"
+        if live:
+            self.live_requests += 1
+        try:
+            samples, rate = self.worker.submit(self.engine.create, prepared, voice=voice, speed=speed, lang=lang).result(timeout=30)
+        finally:
+            if live:
+                self.live_requests -= 1
+        audio = wav_bytes(samples, rate)
+        with self.lock:
+            self.cache[key] = audio
+            while len(self.cache) > self.cache_limit:
+                self.cache.popitem(last=False)
+        return audio
+
+    def prewarm(self, lines: list[tuple[str, str, float]]) -> int:
+        """Voice fixed replies ahead of time, one piece at a time, giving way to any live request."""
+        done = 0
+        for text, voice, speed in lines:
+            for piece in speech_chunks(text):
+                if not self.ready:
+                    return done
+                while self.live_requests:
+                    time.sleep(.25)
+                try:
+                    self.synthesize(piece, voice, speed, live=False)
+                    done += 1
+                except Exception:
+                    return done
+        return done
 
 
 def find_kokoro_home() -> Path | None:
@@ -276,6 +369,20 @@ def register_neural_voice(app):
                 warm()
         finally:
             warming.release()
+        if kokoro.ready and not app.config.get("TESTING"):
+            prewarm_fixed_replies()
+
+    def prewarm_fixed_replies():
+        try:
+            from personas import HOST_LINES
+        except Exception:
+            return
+        lines = []
+        for character, texts in HOST_LINES.items():
+            if character in KOKORO_VOICES:
+                lines += [(text, KOKORO_VOICES[character], kokoro_speed_for(character)) for text in texts]
+        lines.append(("I’m good, thanks! How about you? How’s your day going?", KOKORO_VOICES["kai"], kokoro_speed_for("kai")))
+        kokoro.prewarm(lines)
 
     # Load the voice with the backend, not at the player's first poll, so the
     # first reply of a session is not read by the Windows fallback voice.
@@ -328,8 +435,10 @@ def register_neural_voice(app):
                 speaker_id = str(payload.get("speaker_id", ""))[:80]
                 voice = str(payload.get("voice", "")) if str(payload.get("voice", "")) in set(KOKORO_VOICES.values()) | set(KOKORO_POOL) else \
                     kokoro_voice_for(speaker_id, str(payload.get("speaker", "")), str(payload.get("object_name", ""))[:100])
-                character = speaker_id if speaker_id in KOKORO_VOICES else VCTK_TO_CHARACTER.get(str(payload.get("speaker", "")), "")
-                audio = kokoro.synthesize(text, voice, KOKORO_SPEED.get(character, 1.0))
+                person = str(payload.get("object_name", ""))[:100]
+                character = speaker_id if speaker_id in KOKORO_VOICES else \
+                    "" if person.strip() else VCTK_TO_CHARACTER.get(str(payload.get("speaker", "")), "")
+                audio = kokoro.synthesize(text, voice, kokoro_speed_for(character, person))
                 return Response(audio, mimetype="audio/wav",
                                 headers={"X-Lumen-Speech-Engine": "kokoro", "X-Lumen-Voice": voice})
             except Exception as exc:  # fall through to Piper below

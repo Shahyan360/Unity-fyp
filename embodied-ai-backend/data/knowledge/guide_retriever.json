@@ -462,7 +462,7 @@
         "museum",
         "general_assistant"
       ],
-      "reference": "Lumen's museum is a teaching gallery. It displays digital replicas, models and interpretations of artifacts and specimens. It does not contain physical originals."
+      "reference": "This museum is a teaching gallery. It displays digital replicas, models and interpretations of artifacts and specimens. It does not contain physical originals."
     },
     "museum_visit": {
       "vector": {

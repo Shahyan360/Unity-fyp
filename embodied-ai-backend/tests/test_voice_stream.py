@@ -8,7 +8,7 @@ def test_streamed_curated_reply_keeps_contract_and_character():
     packets = [json.loads(line) for line in response.data.splitlines()]
     assert packets[-1]["event"] == "done"
     result = packets[-1]["result"]
-    assert result["speaker_name"] == "Orion" and "Orion" in result["response"]
+    assert result["speaker_name"] == "Omar" and "Omar" in result["response"]
     assert result["next_scenario"] == ""
 
 
@@ -83,8 +83,8 @@ def test_appearance_personality_does_not_override_scenario():
     a = client.post("/chat/stream", json={"query": "who are you", "scenario": "ancient_rome", "speaker_id": "kai"})
     b = client.post("/chat/stream", json={"query": "who are you", "scenario": "classroom", "speaker_id": "theo"})
     first, second = json.loads(a.data)["result"], json.loads(b.data)["result"]
-    assert first["speaker_name"] == "Kai" and first["scenario"] == "ancient_rome"
-    assert second["speaker_name"] == "Professor Theo" and second["scenario"] == "classroom"
+    assert first["speaker_name"] == "Adam" and first["scenario"] == "ancient_rome"
+    assert second["speaker_name"] == "Professor Hassan" and second["scenario"] == "classroom"
 
 
 def _stream_with(monkeypatch, chunks):

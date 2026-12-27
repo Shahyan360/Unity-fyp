@@ -1,23 +1,28 @@
 """Bounded optional rehearsal progression; no grading or raw-answer retention."""
 import re
 
+# Spoken by the guide, who plays the other person. Each line is what that person
+# says; the visitor simply answers, as they would in real life.
 PROMPTS = {
     "interview": (
-        "Tell me about yourself and one achievement you are proud of.",
-        "Choose one example. Describe what you did and the result.",
-        "Ask the interviewer one useful question, then close politely.",
+        "Okay, I'll be the interviewer. Thanks for coming in today! So, tell me a little about yourself.",
+        "Great. Can you tell me about a time you solved a tricky problem, and how it turned out?",
+        "Thanks, that's really helpful. Before we wrap up, do you have any questions for me?",
     ),
     "presentation": (
-        "Give a 30-second opening for a topic you know well.",
-        "Add one concrete example that helps your audience understand.",
-        "Give a concise closing sentence and invite a question.",
+        "Imagine I'm your audience. Pick any topic you know well, and give me your opening in a few sentences.",
+        "Nice start! Now give me one real example that makes your point clearer.",
+        "Good. Now wrap it up in a sentence or two, and invite a question from the audience.",
     ),
     "conversation": (
-        "Start a relaxed conversation with a new classmate.",
-        "Respond to their interest with one respectful question.",
-        "Close the conversation politely, leaving room for them to decline.",
+        "Let's pretend we've just met at a friend's party. Hi! I don't think we've met. How do you know everyone here?",
+        "Oh, nice! So what do you like doing when you're not working or studying?",
+        "That sounds fun. Well, I'm going to grab a drink. It was really nice talking to you!",
     ),
 }
+TITLES = {"interview": "Job interview", "presentation": "Short talk", "conversation": "Meet someone new"}
+COMPLETED = ("And that's the end of our practice. Well done for giving it a go! "
+             "Want to try another one, or just keep exploring?")
 
 
 def current(session):
@@ -39,7 +44,7 @@ def end(session):
     session.coaching_mode, session.coaching_turn = "", 0
     session.coaching_receipts.clear()
     return {"active": False, "completed": False, "mode": "", "turn": 0,
-            "prompt": "Practice ended. Explore or relax at your own pace."}
+            "prompt": "No problem, we'll stop there. We can practise again whenever you like."}
 
 
 def advance(session, query, turn_id):
@@ -60,7 +65,7 @@ def advance(session, query, turn_id):
             mode = session.coaching_mode
             end(session)
             result = {"mode": mode, "turn": 3, "active": False, "completed": True,
-                      "prompt": "Practice complete. You can restart, try another mode, or simply explore."}
+                      "prompt": COMPLETED}
         else:
             session.coaching_turn += 1
             result = current(session)

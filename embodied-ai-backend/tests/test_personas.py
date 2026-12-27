@@ -7,7 +7,7 @@ def client():
     return create_app({"TESTING": True, "OLLAMA_URL": "http://127.0.0.1:1", "OLLAMA_TIMEOUT": 1}).test_client()
 
 
-@pytest.mark.parametrize("scenario,name", [("classroom", "Professor Theo"), ("cafe", "Maya"), ("ancient_rome", "Aurelius"), ("museum", "Orion")])
+@pytest.mark.parametrize("scenario,name", [("classroom", "Professor Hassan"), ("cafe", "Maya"), ("ancient_rome", "Aurelius"), ("museum", "Omar")])
 def test_world_owns_character_identity(client, scenario, name):
     data = client.post('/chat', json={"query": "Who are you?", "scenario": scenario}).get_json()
     assert data['speaker_name'] == name

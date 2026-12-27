@@ -1,11 +1,32 @@
 from app import create_app, detect_requested_scenario
 
 
-def test_intro_explains_lumen_capabilities():
+def test_intro_is_short_friendly_and_names_the_guide():
     client = create_app({"TESTING": True}).test_client()
-    result = client.post("/chat", json={"query": "How can you help me?", "scenario": "classroom"}).get_json()
-    assert result["response_source"] == "local-introduction"
-    assert all(word in result["response"].lower() for word in ("pictures", "science", "history", "press e"))
+    for scenario, name in (("classroom", "Professor Hassan"), ("general_assistant", "Adam"), ("museum", "Omar")):
+        for query in ("How can you help me?", "Who are you? How can you help me?"):
+            result = client.post("/chat", json={"query": query, "scenario": scenario}).get_json()
+            assert result["response_source"] in {"local-introduction", "local-character", "local-help"}
+            reply = result["response"]
+            assert name in reply and "lumen" not in reply.lower() and "pictures" not in reply.lower()
+            assert len(reply.split()) <= 45
+
+
+def test_help_and_who_are_you_get_different_answers():
+    client = create_app({"TESTING": True}).test_client()
+    for scenario in ("general_assistant", "classroom", "museum", "ancient_rome", "cafe"):
+        who = client.post("/chat", json={"query": "Who are you?", "scenario": scenario}).get_json()["response"]
+        help_reply = client.post("/chat", json={"query": "How can you help me?", "scenario": scenario}).get_json()["response"]
+        assert who != help_reply
+
+
+def test_everyday_feelings_get_a_friendly_reply_not_directions():
+    client = create_app({"TESTING": True}).test_client()
+    for query in ("I'm a bit tired, long day at university.", "I'm feeling down today", "I'm so happy!"):
+        result = client.post("/chat", json={"query": query, "scenario": "general_assistant"}).get_json()
+        reply = result["response"].lower()
+        assert result["response_source"] == "curated"
+        assert "head to" not in reply and "café" not in reply and len(reply.split()) <= 30
 
 
 def test_gaze_identification_uses_supplied_context():

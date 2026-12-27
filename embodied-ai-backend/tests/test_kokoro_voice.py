@@ -16,6 +16,19 @@ def test_each_character_has_a_distinct_kokoro_voice_and_legacy_labels_map():
     assert stranger not in KOKORO_VOICES.values()
 
 
+def test_people_never_borrow_a_guide_voice_and_keep_their_gender():
+    from neural_voice import KOKORO_FEMALE_POOL, KOKORO_MALE_POOL
+    guides = set(KOKORO_VOICES.values())
+    for name in ("Gaius the baker", "Roman guard", "Julia", "Café guest", "Visitor 4", "Marcus"):
+        male = kokoro_voice_for("", "p226", name)
+        female = kokoro_voice_for("", "p229", name)
+        assert male in KOKORO_MALE_POOL and female in KOKORO_FEMALE_POOL
+        assert male not in guides and female not in guides
+    # The guide itself (no person name) keeps the guide voice.
+    assert kokoro_voice_for("", "p226", "") == KOKORO_VOICES["kai"]
+    assert kokoro_voice_for("orion", "p226", "Omar") == KOKORO_VOICES["orion"]
+
+
 def test_speakable_spells_out_prices_dates_and_tags():
     assert speakable("A Karak chai is Rs 250.") == "A Karak chai is 250 rupees."
     assert speakable("Rs. 1,200 total") == "1,200 rupees total"
@@ -146,3 +159,25 @@ def test_kokoro_inference_always_runs_on_one_resident_thread(tmp_path, monkeypat
         caller.join()
     assert len(fake.calls) >= 5 and len(seen) == 1
     assert threading.get_ident() not in seen
+
+
+def test_fixed_replies_are_voiced_once_and_then_served_from_cache(tmp_path, monkeypatch):
+    from neural_voice import speech_chunks
+    from personas import HOST_LINES
+    engine, fake = fast_engine(tmp_path, monkeypatch)
+    engine.load()
+    intro = HOST_LINES["kai"][1]
+    warmed = engine.prewarm([(intro, KOKORO_VOICES["kai"], 1.04)])
+    pieces = speech_chunks(intro)
+    assert warmed == len(pieces) and len(pieces) >= 2
+    calls = len(fake.calls)
+    for piece in pieces:
+        engine.synthesize(piece, KOKORO_VOICES["kai"], 1.04)
+    assert len(fake.calls) == calls  # every piece came from the cache
+
+
+def test_first_spoken_piece_is_a_short_opening_clause():
+    from neural_voice import speech_chunks
+    pieces = speech_chunks("Gravity pulls things together, and on Earth it makes a dropped ball speed up by about ten metres per second every second.")
+    assert pieces[0] == "Gravity pulls things together,"
+    assert " ".join(pieces).split() == "Gravity pulls things together, and on Earth it makes a dropped ball speed up by about ten metres per second every second.".split()
