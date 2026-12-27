@@ -67,7 +67,8 @@ public sealed class LumenAccessibility : MonoBehaviour
             foreach(var button in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Include))
             {
                 if(!styledButtons.Add(button))continue;
-                var colors=button.colors;colors.highlightedColor=new Color(.42f,.68f,.67f);colors.selectedColor=new Color(.46f,.72f,.70f);colors.pressedColor=new Color(.24f,.45f,.44f);colors.disabledColor=new Color(.25f,.29f,.29f,.55f);button.colors=colors;
+                // LumenUiStyle buttons carry their own hover and press tints (colour multiplier 2).
+                if(button.colors.colorMultiplier<1.5f){var colors=button.colors;colors.highlightedColor=new Color(.42f,.68f,.67f);colors.selectedColor=new Color(.46f,.72f,.70f);colors.pressedColor=new Color(.24f,.45f,.44f);colors.disabledColor=new Color(.25f,.29f,.29f,.55f);button.colors=colors;}
                 if(button.GetComponent<LumenKeyboardFocus>()==null)button.gameObject.AddComponent<LumenKeyboardFocus>();
             }
             foreach(var dead in baseSizes.Keys.Where(t=>t==null).ToArray())baseSizes.Remove(dead);

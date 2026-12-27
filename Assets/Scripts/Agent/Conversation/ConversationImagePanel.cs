@@ -20,6 +20,7 @@ public sealed class ConversationImagePanel : MonoBehaviour
     private GameObject panel;
     private RectTransform panelRect;
     private UnityEngine.UI.RawImage picture;
+    private GameObject pictureButton;
     private UnityEngine.UI.AspectRatioFitter aspect;
     private TMP_Text title,status,credits,expandLabel;
     private Texture2D texture;
@@ -69,26 +70,36 @@ public sealed class ConversationImagePanel : MonoBehaviour
         root.transform.SetParent(transform,false);canvas=root.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=900;canvas.overrideSorting=true;
         var scaler=root.GetComponent<UnityEngine.UI.CanvasScaler>();scaler.uiScaleMode=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution=new Vector2(1600,900);scaler.matchWidthOrHeight=.5f;
-        panel=Box(root.transform,"Topic image",new Vector2(.025f,.36f),new Vector2(.35f,.85f),new Color(.028f,.055f,.075f,1));
+        panel=Box(root.transform,"Topic image",new Vector2(.025f,.36f),new Vector2(.35f,.85f),LumenUiStyle.GlassSolid);
+        LumenUiStyle.Surface(panel.GetComponent<UnityEngine.UI.Image>(),LumenUiStyle.GlassSolid,18f);
         panelRect=(RectTransform)panel.transform;
-        Label(panel.transform,"LOOK CLOSER",new Vector2(.045f,.91f),new Vector2(.65f,.985f),13,new Color(.42f,.85f,.8f));
+        var eyebrow=Label(panel.transform,"LOOK CLOSER",new Vector2(.045f,.91f),new Vector2(.65f,.985f),13,LumenUiStyle.CurrentAccent);
+        eyebrow.fontStyle=FontStyles.Bold;eyebrow.characterSpacing=6f;
         expandLabel=Button(panel.transform,"+",new Vector2(.77f,.912f),new Vector2(.87f,.982f),()=>SetExpanded(!expanded)).GetComponentInChildren<TMP_Text>();
-        Button(panel.transform,"X",new Vector2(.88f,.912f),new Vector2(.98f,.982f),()=>{CancelSearch();panel.SetActive(false);});
-        title=Label(panel.transform,"A picture for your question",new Vector2(.045f,.81f),new Vector2(.955f,.91f),21,Color.white);
-        title.overflowMode=TextOverflowModes.Ellipsis;
-        var well=Box(panel.transform,"Image area",new Vector2(.045f,.285f),new Vector2(.955f,.805f),new Color(.94f,.95f,.94f));
+        Button(panel.transform,"X",new Vector2(.88f,.912f),new Vector2(.98f,.982f),()=>{CancelSearch();panel.SetActive(false);}).GetComponentInChildren<TMP_Text>().text="×";
+        title=Label(panel.transform,"A picture for your question",new Vector2(.045f,.81f),new Vector2(.955f,.91f),21,LumenUiStyle.Paper);
+        title.overflowMode=TextOverflowModes.Ellipsis;title.fontStyle=FontStyles.Bold;
+        var well=Box(panel.transform,"Image area",new Vector2(.045f,.285f),new Vector2(.955f,.805f),new Color(1f,1f,1f,.05f));
+        LumenUiStyle.Surface(well.GetComponent<UnityEngine.UI.Image>(),new Color(1f,1f,1f,.05f),12f,false);
         var image=new GameObject("Fetched image",typeof(RectTransform),typeof(UnityEngine.UI.RawImage),typeof(UnityEngine.UI.AspectRatioFitter));
         image.transform.SetParent(well.transform,false);
         var rect=(RectTransform)image.transform;rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);
         picture=image.GetComponent<UnityEngine.UI.RawImage>();picture.raycastTarget=false;
         aspect=image.GetComponent<UnityEngine.UI.AspectRatioFitter>();aspect.aspectMode=UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
-        status=Label(well.transform,"",new Vector2(.05f,.05f),new Vector2(.95f,.95f),19,new Color(.1f,.2f,.23f));status.alignment=TextAlignmentOptions.Center;
-        credits=Label(panel.transform,"Images are retrieved live with source credits.",new Vector2(.045f,.085f),new Vector2(.955f,.275f),13,new Color(.8f,.88f,.9f));
+        status=Label(well.transform,"",new Vector2(.05f,.05f),new Vector2(.95f,.95f),19,LumenUiStyle.Mute);status.alignment=TextAlignmentOptions.Center;
+        credits=Label(panel.transform,"Images are retrieved live with source credits.",new Vector2(.045f,.085f),new Vector2(.955f,.275f),13,LumenUiStyle.Mute);
         credits.overflowMode=TextOverflowModes.Ellipsis;
-        Button(panel.transform,"RETRY",new Vector2(.045f,.018f),new Vector2(.25f,.078f),()=>RequestImage(topic,backend));
-        Button(panel.transform,"SOURCE",new Vector2(.28f,.018f),new Vector2(.50f,.078f),()=>OpenSource(false));
-        Button(panel.transform,"LICENSE",new Vector2(.53f,.018f),new Vector2(.75f,.078f),()=>OpenSource(true));
-        Button(root.transform,"PICTURE",new Vector2(.025f,.87f),new Vector2(.15f,.92f),()=>panel.SetActive(!panel.activeSelf));
+        Button(panel.transform,"RETRY",new Vector2(.045f,.018f),new Vector2(.25f,.078f),()=>RequestImage(topic,backend)).GetComponentInChildren<TMP_Text>().text="Retry";
+        Button(panel.transform,"SOURCE",new Vector2(.28f,.018f),new Vector2(.50f,.078f),()=>OpenSource(false)).GetComponentInChildren<TMP_Text>().text="Source";
+        Button(panel.transform,"LICENSE",new Vector2(.53f,.018f),new Vector2(.75f,.078f),()=>OpenSource(true)).GetComponentInChildren<TMP_Text>().text="Licence";
+        // Reopens a closed picture. It sits under the top-right HUD buttons and shows only when there is a picture.
+        // This canvas is 1600×900 against the HUD's 1280×720, so HUD offsets are scaled by 1.25.
+        var slot=LumenUiStyle.Group(root.transform,"Picture slot",LumenUiStyle.Corner.TopRight);
+        ((RectTransform)slot).anchoredPosition=new Vector2(-LumenUiStyle.Margin*1.25f,-95f);
+        var reopen=Button(slot,"PICTURE",Vector2.zero,Vector2.one,()=>panel.SetActive(!panel.activeSelf));
+        reopen.GetComponentInChildren<TMP_Text>().text="Show picture";
+        LumenUiStyle.StyleButton(reopen,false,null,14f,LumenUiStyle.Chip);LumenUiStyle.FitToContent(reopen,20f,10f);
+        pictureButton=reopen.gameObject;pictureButton.SetActive(false);
         panel.SetActive(false);picture.enabled=false;
     }
     public void BeginQuestion(string text,bool automatic=true)
@@ -201,6 +212,7 @@ public sealed class ConversationImagePanel : MonoBehaviour
     private void LateUpdate()
     {
         if(canvas!=null)canvas.gameObject.SetActive(!LumenFrontPage.IsOpen);
+        if(pictureButton!=null)pictureButton.SetActive(panel!=null&&!panel.activeSelf&&picture!=null&&picture.enabled);
         if(panel==null||!panel.activeSelf||expanded||Time.unscaledTime<nextDockCheck)return;
         nextDockCheck=Time.unscaledTime+.5f;DockBesideSpeaker();
     }
@@ -218,13 +230,14 @@ public sealed class ConversationImagePanel : MonoBehaviour
     private static TMP_Text Label(Transform root,string text,Vector2 min,Vector2 max,float size,Color color)
     {
         var go=new GameObject("Label",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(root,false);
-        var label=go.GetComponent<TMP_Text>();Place(label.rectTransform,min,max);label.font=TMP_Settings.defaultFontAsset;
+        var label=go.GetComponent<TMP_Text>();Place(label.rectTransform,min,max);label.font=LumenUiStyle.Font;
         label.text=text;label.fontSize=size;label.color=color;label.raycastTarget=false;label.richText=false;return label;
     }
     private static UnityEngine.UI.Button Button(Transform root,string text,Vector2 min,Vector2 max,UnityEngine.Events.UnityAction action)
     {
-        var go=Box(root,text,min,max,new Color(.09f,.25f,.28f));var button=go.AddComponent<UnityEngine.UI.Button>();button.onClick.AddListener(action);
-        var label=Label(go.transform,text,new Vector2(.04f,.01f),new Vector2(.96f,.99f),14,Color.white);label.alignment=TextAlignmentOptions.Center;return button;
+        var go=Box(root,text,min,max,LumenUiStyle.Raised);var button=go.AddComponent<UnityEngine.UI.Button>();button.targetGraphic=go.GetComponent<UnityEngine.UI.Image>();button.onClick.AddListener(action);
+        var label=Label(go.transform,text,new Vector2(.04f,.01f),new Vector2(.96f,.99f),14,Color.white);label.alignment=TextAlignmentOptions.Center;
+        LumenUiStyle.StyleButton(button,false,null,10f);return button;
     }
     private static void Place(RectTransform rect,Vector2 min,Vector2 max){rect.anchorMin=min;rect.anchorMax=max;rect.offsetMin=rect.offsetMax=Vector2.zero;}
     private void OnDisable(){CancelSearch();ClearImage();}

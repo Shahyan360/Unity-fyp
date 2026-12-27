@@ -724,7 +724,7 @@ public sealed class WalkableHubInteractor : MonoBehaviour
             currentPortal = hit.collider.GetComponentInParent<HomeHubPortal>();
         if (prompt != null)
             prompt.text = currentPortal != null
-                ? "[E] ENTER  ·  " + currentPortal.displayName + "\n" + "Walk closer or press the matching 1–4 key."
+                ? "<b>E</b>  Enter " + currentPortal.displayName + "\n<size=82%><color=#A3ACB6>or press 1–4 from anywhere</color></size>"
                 : string.Empty;
 
         if (currentPortal != null && PressedInteract()) currentPortal.Enter();

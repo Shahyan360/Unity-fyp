@@ -11,10 +11,8 @@ using UnityEngine.UI;
 public sealed class WorldExperienceDirector : MonoBehaviour
 {
     private static bool listening;
-    private static Sprite roundedSprite;
     private static Sprite circleSprite;
     private static Sprite ringSprite;
-    private static TMP_FontAsset uiFont;
     private string builtSceneName;
     private RenderTexture guidePreviewTexture;
     private static readonly Color Ink = new Color(0.035f, 0.055f, 0.09f, 0.97f);
@@ -229,10 +227,12 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             new Vector2(0.81f, 0.10f), new Vector2(0.975f, 0.90f), TextAlignmentOptions.Right);
 
         Image guidePanel = CreateImage(root, "GuidePromptPanel", new Color(0.035f, 0.07f, 0.12f, 0.99f), true);
-        Rect(guidePanel.rectTransform, new Vector2(0.025f, 0.065f), new Vector2(0.53f, 0.34f), Vector2.zero, Vector2.zero);
+        // Bottom left, clear of the microphone pill at the bottom centre. It steps aside while the world picker is open.
+        Rect(guidePanel.rectTransform, new Vector2(0.025f, 0.13f), new Vector2(0.47f, 0.42f), Vector2.zero, Vector2.zero);
+        CanvasGroup guideGroup = guidePanel.gameObject.AddComponent<CanvasGroup>();
         CreateText(guidePanel.transform, "GuidePromptTitle", "KAI  /  YOUR COMPANION", 18, new Color(1f, 0.79f, 0.49f), FontStyles.Bold,
             new Vector2(0.045f, 0.80f), new Vector2(0.95f, 0.98f), TextAlignmentOptions.Left);
-        CreateText(guidePanel.transform, "GuidePromptIdeas", "Text or voice · PgUp/PgDn to scroll", 14, new Color(0.67f, 0.79f, 0.84f), FontStyles.Normal,
+        CreateText(guidePanel.transform, "GuidePromptIdeas", "Type or speak · PgUp/PgDn scrolls", 14, new Color(0.67f, 0.79f, 0.84f), FontStyles.Normal,
             new Vector2(0.045f, 0.66f), new Vector2(0.95f, 0.80f), TextAlignmentOptions.Left);
         targetText = CreateText(guidePanel.transform, "GuideConversation", "Welcome. Choose a world, or ask Kai where to begin.", 15, new Color(0.84f, 0.91f, 0.90f), FontStyles.Normal,
             new Vector2(0.045f, 0.30f), new Vector2(0.95f, 0.60f), TextAlignmentOptions.Left);
@@ -248,30 +248,56 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             new Vector2(0.045f, 0.035f), new Vector2(0.72f, 0.215f), "Ask your guide...");
         Button send = CreateButton(guidePanel.transform, "SendMessage", "SEND", new Color(0.99f, 0.65f, 0.36f),
             new Vector2(0.74f, 0.035f), new Vector2(0.955f, 0.215f), true);
-        hubPortalPrompt = CreateText(root, "PortalInteractionPrompt", string.Empty,
-            12, new Color(0.62f, 0.89f, 0.84f), FontStyles.Bold,
-            new Vector2(0.025f, 0.875f), new Vector2(0.975f, 0.915f), TextAlignmentOptions.Center);
+        // A small chip under the centre of the screen while the camera rests on a portal.
+        Image portalChip = CreateImage(root, "PortalPromptChip", LumenUiStyle.Glass, true);
+        portalChip.raycastTarget = false;
+        RectTransform portalRect = portalChip.rectTransform;
+        portalRect.anchorMin = portalRect.anchorMax = new Vector2(0.5f, 0.5f);
+        portalRect.pivot = new Vector2(0.5f, 1f);
+        portalRect.anchoredPosition = new Vector2(0f, -70f);
+        hubPortalPrompt = CreateText(portalChip.transform, "PortalInteractionPrompt", string.Empty,
+            15, Paper, FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.Center);
+        LumenUiStyle.FitToContent(portalChip, 18f, 9f);
+        ContentSizeFitter portalFit = portalChip.gameObject.AddComponent<ContentSizeFitter>();
+        portalFit.horizontalFit = portalFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        CanvasGroup portalGroup = portalChip.gameObject.AddComponent<CanvasGroup>();
+        portalGroup.alpha = 0f;
+        portalGroup.blocksRaycasts = false;
         WalkableHomeHub.BindPrompt(hubPortalPrompt);
-        CreateText(root, "WorldsHint", "Walk to a portal or pick a destination.", 16,
-            new Color(0.74f, 0.85f, 0.89f), FontStyles.Normal,
-            new Vector2(0.032f, 0.748f), new Vector2(0.53f, 0.8f), TextAlignmentOptions.Left);
-        Button revealWorlds = CreateButton(root, "RevealWorlds", "CHOOSE A WORLD", new Color(0.44f, 0.81f, 0.82f),
-            new Vector2(0.025f, 0.805f), new Vector2(0.36f, 0.865f), true);
+
+        // "Choose a world" is the last row of the top-left group, so it always sits below the name and status.
+        RectTransform topLeft = LumenUiStyle.Group(root, "HudTopLeft", LumenUiStyle.Corner.TopLeft, true);
+        RectTransform worldsRow = LumenUiStyle.Row(topLeft, "HubWorldsRow", 14f);
+        Button revealWorlds = CreateButton(worldsRow, "RevealWorlds", "Choose a world", new Color(0.44f, 0.81f, 0.82f),
+            Vector2.zero, Vector2.one, true);
+        LumenUiStyle.FitToContent(revealWorlds, 20f, 10f, 170f);
+        TMP_Text worldsHint = CreateText(worldsRow, "WorldsHint", "Walk to a portal or pick a destination.", 15,
+            new Color(0.74f, 0.85f, 0.89f), FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineLeft);
+        worldsHint.textWrappingMode = TextWrappingModes.NoWrap;
+
+        // The picker hangs just below that group; HomeScenarioPanel keeps it there as text sizes change.
         scenarioPanel = canvas.gameObject.AddComponent<HomeScenarioPanel>();
         GameObject panelObject = new GameObject("ScenarioRevealPanel", typeof(RectTransform), typeof(CanvasGroup));
         panelObject.transform.SetParent(root, false);
         RectTransform panelRect = panelObject.GetComponent<RectTransform>();
-        Rect(panelRect, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        panelRect.anchorMin = new Vector2(0f, 1f);
+        panelRect.anchorMax = new Vector2(0.665f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.offsetMin = new Vector2(LumenUiStyle.Margin, -560f);
+        panelRect.offsetMax = new Vector2(0f, -220f);
         CanvasGroup panelGroup = panelObject.GetComponent<CanvasGroup>();
         panelGroup.ignoreParentGroups = true;
         Image panelBacking = CreateImage(panelObject.transform, "ScenarioPanelBacking", new Color(0.025f, 0.05f, 0.10f, 1f), true);
-        Rect(panelBacking.rectTransform, new Vector2(0.025f, 0.35f), new Vector2(0.665f, 0.865f), Vector2.zero, Vector2.zero);
+        Rect(panelBacking.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        RectTransform cardGrid = new GameObject("WorldCardGrid", typeof(RectTransform)).GetComponent<RectTransform>();
+        cardGrid.SetParent(panelObject.transform, false);
+        Rect(cardGrid, Vector2.zero, Vector2.one, new Vector2(12f, 12f), new Vector2(-12f, -12f));
         scenarioPanel.Initialize(panelRect, revealWorlds);
-        revealWorlds.transform.SetAsLastSibling();
-        BuildWorldCard(panelObject.transform, 0, "01", "Ancient Rome", "Walk the Forum, meet its people, and uncover the city's stories.", "HISTORY", new Color(0.97f, 0.42f, 0.30f), "ancient_rome");
-        BuildWorldCard(panelObject.transform, 1, "02", "Classroom", "Bring science, nature, and big questions to life in 3D.", "DISCOVER", new Color(0.27f, 0.72f, 0.95f), "classroom");
-        BuildWorldCard(panelObject.transform, 2, "03", "Café", "Meet a barista, practise a chat, and place a pretend order.", "SOCIAL", new Color(0.28f, 0.81f, 0.57f), "cafe");
-        BuildWorldCard(panelObject.transform, 3, "04", "Museum", "Meet real objects from history, science, and human ingenuity.", "ARTIFACTS", new Color(0.69f, 0.56f, 0.96f), "museum");
+        scenarioPanel.Arrange(topLeft, guideGroup, portalGroup, hubPortalPrompt);
+        BuildWorldCard(cardGrid, 0, "01", "Ancient Rome", "Walk the Forum, meet its people, and uncover the city's stories.", "HISTORY", new Color(0.97f, 0.42f, 0.30f), "ancient_rome");
+        BuildWorldCard(cardGrid, 1, "02", "Classroom", "Bring science, nature, and big questions to life in 3D.", "DISCOVER", new Color(0.27f, 0.72f, 0.95f), "classroom");
+        BuildWorldCard(cardGrid, 2, "03", "Café", "Meet a barista, practise a chat, and place a pretend order.", "SOCIAL", new Color(0.28f, 0.81f, 0.57f), "cafe");
+        BuildWorldCard(cardGrid, 3, "04", "Museum", "Meet real objects from history, science, and human ingenuity.", "ARTIFACTS", new Color(0.69f, 0.56f, 0.96f), "museum");
 
         HomeUIManager home = FindAnyObjectByType<HomeUIManager>();
         if (home == null)
@@ -305,8 +331,14 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         // Enter the existing walkable portal garden directly; no opaque opening overlay.
         topBar.gameObject.SetActive(false);
+        // Back to the main menu, nearest the top-right corner; Practice joins this group beside it.
+        Button openMenu = CreateButton(LumenUiStyle.Group(root, "HudTopRight", LumenUiStyle.Corner.TopRight), "OpenFrontPageMenu", "Menu",
+            LumenUiStyle.Chip, Vector2.zero, Vector2.one, true);
+        LumenUiStyle.FitToContent(openMenu, 18f, 9f);
+        openMenu.onClick.AddListener(LumenFrontPage.Reopen);
         WorldVisitControls.Install(canvas,"HomeScene");
         CharacterSelectionControl.Install(canvas,"HomeScene");
+        worldsRow.SetAsLastSibling();
         LumenFrontPage.Install();
     }
 
@@ -507,17 +539,14 @@ public sealed class WorldExperienceDirector : MonoBehaviour
 
     private void BuildWorldCard(Transform parent, int index, string number, string title, string description, string category, Color accent, string scenario)
     {
-        const float leftMargin = 0.025f;
-        const float cardWidth = 0.305f;
-        const float gapX = 0.018f;
-        const float cardHeight = 0.198f;
+        // Two by two inside the picker's grid, with a 12-unit gutter.
         int column = index % 2;
         int row = index / 2;
-        float left = leftMargin + column * (cardWidth + gapX);
-        float bottom = row == 0 ? 0.592f : 0.380f;
         Image card = CreateImage(parent, "WorldCard_" + scenario, new Color(0.055f, 0.085f, 0.12f, 0.94f), true);
         card.raycastTarget = true;
-        Rect(card.rectTransform, new Vector2(left, bottom - 0.02f), new Vector2(left + cardWidth, bottom + cardHeight - 0.02f), Vector2.zero, Vector2.zero);
+        Rect(card.rectTransform,
+            new Vector2(column * 0.5f, row == 0 ? 0.5f : 0f), new Vector2(column * 0.5f + 0.5f, row == 0 ? 1f : 0.5f),
+            new Vector2(column == 1 ? 6f : 0f, row == 0 ? 6f : 0f), new Vector2(column == 0 ? -6f : 0f, row == 1 ? -6f : 0f));
         Outline outline = card.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(accent.r, accent.g, accent.b, 0.78f);
         outline.effectDistance = new Vector2(2f, -2f);
@@ -594,25 +623,41 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         Transform root = canvas.transform;
         LumenAccount.Record("visit", ScenarioRuntimeManager.GetScenarioForScene(sceneName));
         if (chatManager != null) chatManager.HideLegacyPresentation();
+        Color accent = LumenUiStyle.Accent(sceneName);
+        // Corner groups size themselves to their buttons; the scripts below add to them by name.
+        RectTransform topRight = LumenUiStyle.Group(root, "HudTopRight", LumenUiStyle.Corner.TopRight);
         CreateRuntimeChat(root);
-        Image bar = CreateImage(root, "WorldNavigationBar", new Color(0.035f, 0.055f, 0.09f, 0.88f), true);
-        Rect(bar.rectTransform, new Vector2(0.79f, 0.91f), new Vector2(0.975f, 0.985f), Vector2.zero, Vector2.zero);
-        Button back = CreateButton(bar.transform, "ReturnToHub", "‹  WORLDS", new Color(0.97f, 0.72f, 0.43f),
-            new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), true);
+        Button back = CreateButton(topRight, "ReturnToHub", "‹  Worlds", LumenUiStyle.Chip,
+            Vector2.zero, Vector2.one, true);
+        LumenUiStyle.FitToContent(back, 18f, 9f);
         back.onClick.AddListener(() => ScenarioTransitionService.LoadHome());
         WorldVisitControls.Install(canvas, sceneName);
         CharacterSelectionControl.Install(canvas,sceneName);
+        WorldMapOverlay.Install(canvas, sceneName);
 
-        Image interaction = CreateImage(root, "InteractionPrompt", new Color(0.035f, 0.055f, 0.09f, 0.88f), true);
-        Rect(interaction.rectTransform, new Vector2(0.025f, 0.065f), new Vector2(0.46f, 0.205f), Vector2.zero, Vector2.zero);
-        CreateText(interaction.transform, "InteractionEyebrow", "EXPLORE", 11, new Color(0.97f, 0.72f, 0.43f), FontStyles.Bold,
-            new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.98f), TextAlignmentOptions.Left);
-        targetText = CreateText(interaction.transform, "InteractionObjectName", "Look at an object or person.", 15, Paper, FontStyles.Normal,
-            new Vector2(0.06f, 0.33f), new Vector2(0.94f, 0.72f), TextAlignmentOptions.Left);
-        interactionHint = CreateText(interaction.transform, "InteractionHint", "Look at an exhibit and ask ‘What is this?’", 12, Muted, FontStyles.Normal,
-            new Vector2(0.06f, 0.02f), new Vector2(0.94f, 0.33f), TextAlignmentOptions.Left);
+        // Bottom left: what you are looking at, with the exhibit controls stacked above it.
+        RectTransform bottomLeft = LumenUiStyle.Group(root, "HudBottomLeft", LumenUiStyle.Corner.BottomLeft, true);
+        Image interaction = CreateImage(bottomLeft, "InteractionPrompt", LumenUiStyle.Glass, true);
+        var promptLayout = interaction.gameObject.AddComponent<VerticalLayoutGroup>();
+        promptLayout.padding = new RectOffset(16, 16, 10, 12);
+        promptLayout.spacing = 2f;
+        promptLayout.childControlWidth = promptLayout.childControlHeight = true;
+        promptLayout.childForceExpandWidth = true;
+        promptLayout.childForceExpandHeight = false;
+        var promptSize = interaction.gameObject.AddComponent<LayoutElement>();
+        promptSize.minWidth = 280f;
+        promptSize.preferredWidth = 340f;
+        TMP_Text eyebrow = CreateText(interaction.transform, "InteractionEyebrow", "EXPLORE", 11, accent, FontStyles.Bold,
+            Vector2.zero, Vector2.one, TextAlignmentOptions.Left);
+        eyebrow.characterSpacing = 6f;
+        targetText = CreateText(interaction.transform, "InteractionObjectName", "Look around", 15, Paper, FontStyles.Bold,
+            Vector2.zero, Vector2.one, TextAlignmentOptions.Left);
+        interactionHint = CreateText(interaction.transform, "InteractionHint", "Aim at an exhibit or a person to begin.", 12, Muted, FontStyles.Normal,
+            Vector2.zero, Vector2.one, TextAlignmentOptions.Left);
+        // The prompt grows with its text, so nothing is cut off at larger text sizes.
+        foreach (TMP_Text line in new[] { eyebrow, targetText, interactionHint }) line.overflowMode = TextOverflowModes.Overflow;
         // A floating nameplate above the person: name, role and how to talk.
-        talkButton = CreateButton(root, "TalkAbovePerson", "Talk  ·  E", new Color(.035f, .055f, .085f, .9f), Vector2.one * .5f, Vector2.one * .5f, true);
+        talkButton = CreateButton(root, "TalkAbovePerson", "Talk  ·  E", LumenUiStyle.GlassSolid, Vector2.one * .5f, Vector2.one * .5f, true);
         var talkRect = (RectTransform)talkButton.transform;
         talkRect.sizeDelta = new Vector2(230f, 58f);
         talkRect.pivot = new Vector2(.5f, 0f);
@@ -620,12 +665,16 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         talkLabel.richText = true;
         talkLabel.color = Paper;
         talkLabel.fontStyle = FontStyles.Normal;
-        talkLabel.enableAutoSizing = true;
-        talkLabel.fontSizeMin = 10f;
-        talkLabel.fontSizeMax = 15f;
-        var accentBar = CreateImage(talkButton.transform, "NameplateAccent", new Color(.45f, .83f, .76f), false);
+        talkLabel.fontSize = 15f;
+        talkLabel.lineSpacing = 4f;
+        // The nameplate takes the size of the name and role it shows.
+        LumenUiStyle.FitToContent(talkButton, 18f, 9f, 150f);
+        var nameplateFit = talkButton.gameObject.AddComponent<ContentSizeFitter>();
+        nameplateFit.horizontalFit = nameplateFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var accentBar = CreateImage(talkButton.transform, "NameplateAccent", accent, false);
         accentBar.raycastTarget = false;
-        Rect(accentBar.rectTransform, new Vector2(.06f, 0f), new Vector2(.94f, .045f), Vector2.zero, Vector2.zero);
+        accentBar.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        Rect(accentBar.rectTransform, new Vector2(.1f, 0f), new Vector2(.9f, 0f), Vector2.zero, new Vector2(0f, 3f));
         talkButton.onClick.AddListener(() => InteractWith(talkTarget));
         talkButton.gameObject.SetActive(false);
 
@@ -633,16 +682,11 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         {
             cafeOrders = canvas.gameObject.AddComponent<CafeOrderExperience>();
             cafeOrders.Initialize(canvas, chatManager);
-            Button orderButton = CreateButton(root, "OpenCafeMenu", "MENU", new Color(0.92f, 0.52f, 0.45f),
-                new Vector2(0.78f, 0.035f), new Vector2(0.975f, 0.095f), true);
+            // Sits just left of Chat in the bottom-right group.
+            Button orderButton = CreateButton(LumenUiStyle.Group(root, "HudBottomRight", LumenUiStyle.Corner.BottomRight), "OpenCafeMenu", "Café menu",
+                LumenUiStyle.Chip, Vector2.zero, Vector2.one, true);
+            LumenUiStyle.FitToContent(orderButton, 18f, 10f);
             orderButton.onClick.AddListener(cafeOrders.Show);
-            CreateText(root, "CafeControls", "Controls in Settings", 11, Muted, FontStyles.Bold,
-                new Vector2(0.40f, 0.035f), new Vector2(0.76f, 0.095f), TextAlignmentOptions.Right);
-        }
-        else
-        {
-            CreateText(root, "WorldControls", "Controls in Settings", 11, Muted, FontStyles.Bold,
-                new Vector2(0.40f, 0.035f), new Vector2(0.975f, 0.095f), TextAlignmentOptions.Right);
         }
     }
 
@@ -670,10 +714,13 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         AgentResponseHandler responseHandler = services.GetComponent<AgentResponseHandler>();
         if (responseHandler == null) responseHandler = services.AddComponent<AgentResponseHandler>();
 
-        Image panel = CreateImage(root, "LocalGuideChat", new Color(0.045f, 0.067f, 0.095f, 0.94f), true);
-        Rect(panel.rectTransform, new Vector2(0.53f, 0.17f), new Vector2(0.975f, 0.852f), Vector2.zero, Vector2.zero);
-        CreateText(panel.transform, "ChatEyebrow", "YOUR COMPANION", 12, new Color(0.56f, 0.87f, 0.77f), FontStyles.Bold,
+        Color accent = LumenUiStyle.CurrentAccent;
+        Image panel = CreateImage(root, "LocalGuideChat", new Color(LumenUiStyle.Glass.r, LumenUiStyle.Glass.g, LumenUiStyle.Glass.b, .94f), true);
+        // Right column, clear of the top-right buttons and the picture pill beneath them.
+        Rect(panel.rectTransform, new Vector2(0.53f, 0.125f), new Vector2(0.982f, 0.85f), Vector2.zero, Vector2.zero);
+        TMP_Text chatEyebrow = CreateText(panel.transform, "ChatEyebrow", "YOUR COMPANION", 12, accent, FontStyles.Bold,
             new Vector2(0.06f, 0.935f), new Vector2(0.94f, 0.995f), TextAlignmentOptions.Left);
+        chatEyebrow.characterSpacing = 6f;
         string scene = SceneManager.GetActiveScene().name;
         bool isMuseum = string.Equals(config.defaultScenario, "museum", System.StringComparison.OrdinalIgnoreCase);
         string welcome = isMuseum ? "Museum discoveries"
@@ -684,7 +731,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         chatTitle.enableAutoSizing = true;
         chatTitle.fontSizeMin = 14f;
         chatTitle.fontSizeMax = 19f;
-        TMP_Text status = CreateText(panel.transform, "ChatStatus", "LOCAL GUIDE READY", 12, new Color(0.56f, 0.87f, 0.77f), FontStyles.Bold,
+        TMP_Text status = CreateText(panel.transform, "ChatStatus", "LOCAL GUIDE READY", 12, Muted, FontStyles.Normal,
             new Vector2(0.06f, 0.775f), new Vector2(0.94f, 0.855f), TextAlignmentOptions.Left);
         speechOutput.BindCaption(status);
 
@@ -693,7 +740,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         RectTransform viewportRect = viewportObject.GetComponent<RectTransform>();
         Rect(viewportRect, new Vector2(0.045f, 0.20f), new Vector2(0.955f, 0.80f), Vector2.zero, Vector2.zero);
         Image viewportImage = viewportObject.GetComponent<Image>();
-        viewportImage.color = new Color(0.035f, 0.055f, 0.08f, 0.2f);
+        LumenUiStyle.Surface(viewportImage, new Color(0f, 0f, 0f, 0.18f), 12f, false);
         viewportImage.raycastTarget = true;
         ScrollRect scroll = viewportObject.GetComponent<ScrollRect>();
         scroll.viewport = viewportRect;
@@ -705,7 +752,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         GameObject content = new GameObject("ChatTranscript", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         content.transform.SetParent(viewportObject.transform, false);
         TMP_Text transcript = content.GetComponent<TMP_Text>();
-        transcript.font = TMP_Settings.defaultFontAsset;
+        transcript.font = LumenUiStyle.Font;
         transcript.fontSize = 15f;
         transcript.color = Paper;
         transcript.lineSpacing = 3f;
@@ -721,14 +768,16 @@ public sealed class WorldExperienceDirector : MonoBehaviour
 
         TMP_InputField input = CreateInput(panel.transform, new Vector2(0.045f, 0.055f), new Vector2(0.72f, 0.17f), "Ask your guide...");
         input.textComponent.fontSize = 14f;
-        Button send = CreateButton(panel.transform, "SendGuideQuestion", "SEND", new Color(0.97f, 0.72f, 0.43f),
+        Button send = CreateButton(panel.transform, "SendGuideQuestion", "Send", accent,
             new Vector2(0.75f, 0.055f), new Vector2(0.955f, 0.17f), true);
         if (chatManager == null) chatManager = services.GetComponent<ChatUIManager>();
         if (chatManager == null) chatManager = services.AddComponent<ChatUIManager>();
         chatManager.ConfigureRuntimeChat(client, config, raycaster, input, send, transcript, status, scroll);
         panel.gameObject.SetActive(false); // Let the environment fill the arrival view.
-        Button collapse = CreateButton(root, "ToggleConversation", "CHAT", new Color(0.44f, 0.83f, 0.77f),
-            new Vector2(0.68f, 0.105f), new Vector2(0.975f, 0.165f), true);
+        // Chat is the main action: filled with the world's accent, in the bottom-right corner.
+        Button collapse = CreateButton(LumenUiStyle.Group(root, "HudBottomRight", LumenUiStyle.Corner.BottomRight), "ToggleConversation", "Chat", accent,
+            Vector2.zero, Vector2.one, true);
+        LumenUiStyle.FitToContent(collapse, 26f, 10f, 96f);
         worldChatPanel = panel.gameObject;
         worldChatToggle = collapse.GetComponentInChildren<TMP_Text>();
         collapse.onClick.AddListener(() => SetWorldChatOpen(!worldChatPanel.activeSelf));
@@ -776,14 +825,14 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         UpdateTalkButton(target);
         if (interactionHint != null)
             interactionHint.text = IsConversationTarget(target) ? "Click Talk or press E to say hello."
-                : target != null ? "Press E or ask your guide ‘What is this?’" : "Look at an exhibit or person to explore.";
+                : target != null ? "Press E or ask your guide ‘What is this?’" : "Aim at an exhibit or a person to begin.";
         if (target != null)
         {
             targetText.text = target.GetDisplayName();
         }
         else
         {
-            targetText.text = "Look at an object or person.";
+            targetText.text = "Look around";
         }
 
         bool interact = false;
@@ -816,7 +865,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (worldChatPanel == null) return;
         if (open) chatManager.CaptureConversationFocus();
         worldChatPanel.SetActive(open);
-        worldChatToggle.text = open ? "CLOSE CHAT" : "CHAT";
+        worldChatToggle.text = open ? "Close chat" : "Chat";
     }
 
     private void InteractWith(ObjectMetadata target)
@@ -852,8 +901,9 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (talkLabel != null && nameplateTarget != target)
         {
             nameplateTarget = target;
-            talkLabel.text = "<b>" + target.GetDisplayName() + "</b>\n<size=78%><color=#9DB1B6>" + NameplateRole(target)
-                + "</color>   <color=#73D4C2>Talk  ·  E</color></size>";
+            string talkColour = ColorUtility.ToHtmlStringRGB(LumenUiStyle.CurrentAccent);
+            talkLabel.text = "<b>" + target.GetDisplayName() + "</b>\n<size=80%><color=#A3ACB6>" + NameplateRole(target)
+                + "</color>   <color=#" + talkColour + ">Talk  ·  E</color></size>";
         }
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, screen, null, out Vector2 position))
             ((RectTransform)talkButton.transform).anchoredPosition = position;
@@ -896,7 +946,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (sceneName == "Cafestore")
         {
             GameObject barista = GameObject.Find("Cafe_Chef");
-            if (barista != null) AddPersonMetadata(barista, "Barista", "The café barista can greet you and receive your simulated order. No real payment is taken.", "cafe, person, barista, order");
+            if (barista != null) AddPersonMetadata(barista, "Sofia", "Sofia is a fictional café barista in this practice café. She can greet you and receive your simulated order. No real payment is taken.", "cafe, person, barista, order");
             foreach (Transform guest in FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
             {
                 if (guest == null || !guest.name.StartsWith("CafeGuest_", System.StringComparison.OrdinalIgnoreCase)) continue;
@@ -1027,8 +1077,10 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         image.raycastTarget = false;
         if (rounded)
         {
-            image.sprite = GetRoundedSprite();
-            image.type = Image.Type.Sliced;
+            // Dark panels take the website's ink glass; coloured shapes keep their own colour.
+            bool dark = color.r + color.g + color.b < .45f;
+            if (dark) color = new Color(LumenUiStyle.Glass.r, LumenUiStyle.Glass.g, LumenUiStyle.Glass.b, color.a);
+            LumenUiStyle.Surface(image, color, 14f, dark && color.a > .5f);
         }
         return image;
     }
@@ -1039,7 +1091,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
         TMP_Text text = go.GetComponent<TMP_Text>();
-        text.font = uiFont != null ? uiFont : TMP_Settings.defaultFontAsset;
+        text.font = LumenUiStyle.Font;
         text.text = value;
         text.fontSize = size;
         text.color = color;
@@ -1059,26 +1111,28 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         Rect(image.rectTransform, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
         Button button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = Color.Lerp(fill, Color.white, 0.13f);
-        colors.pressedColor = Color.Lerp(fill, Color.black, 0.12f);
-        button.colors = colors;
-        CreateText(image.transform, "ButtonLabel", label, compact ? 12 : 16, Ink, FontStyles.Bold,
+        CreateText(image.transform, "ButtonLabel", label, compact ? 13 : 16, Ink, FontStyles.Bold,
             new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), TextAlignmentOptions.Center);
+        // Bright fills become accent buttons. Dark ones become chips: a quiet tint inside a panel,
+        // or the caller's dark glass when the button floats over the 3D world.
+        bool primary = fill.r * .3f + fill.g * .59f + fill.b * .11f > .35f;
+        bool insidePanel = parent.GetComponent<Image>() != null;
+        LumenUiStyle.StyleButton(button, primary, fill, 12f, insidePanel ? LumenUiStyle.Raised : fill);
         return button;
     }
 
     private static TMP_InputField CreateInput(Transform parent, Vector2 anchorMin, Vector2 anchorMax, string placeholderText)
     {
-        Image background = CreateImage(parent, "GuideQuestionInput", new Color(0.08f, 0.14f, 0.22f, 1f), true);
+        Image background = CreateImage(parent, "GuideQuestionInput", Color.clear, false);
+        LumenUiStyle.Surface(background, new Color(0f, 0f, 0f, 0.32f), 12f, true);
         background.raycastTarget = true;
         Rect(background.rectTransform, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
         GameObject textGo = new GameObject("InputText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         textGo.transform.SetParent(background.transform, false);
         TMP_Text text = textGo.GetComponent<TMP_Text>();
-        text.font = uiFont != null ? uiFont : TMP_Settings.defaultFontAsset;
+        text.font = LumenUiStyle.Font;
         text.fontSize = 16;
-        text.color = new Color(0.86f, 0.94f, 0.93f);
+        text.color = Paper;
         text.alignment = TextAlignmentOptions.MidlineLeft;
         text.margin = new Vector4(12, 0, 12, 0);
         // The text graphic sits above the input-field background in the
@@ -1091,7 +1145,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         TMP_Text placeholder = placeholderGo.GetComponent<TMP_Text>();
         placeholder.font = text.font;
         placeholder.fontSize = 15;
-        placeholder.color = new Color(0.48f, 0.62f, 0.66f);
+        placeholder.color = LumenUiStyle.Mute;
         placeholder.text = placeholderText;
         placeholder.alignment = TextAlignmentOptions.MidlineLeft;
         placeholder.margin = text.margin;
@@ -1142,14 +1196,6 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         rect.anchorMin = rect.anchorMax = normalized;
         rect.sizeDelta = size;
         rect.localRotation = Quaternion.Euler(0, 0, angle);
-    }
-
-    private static Sprite GetRoundedSprite()
-    {
-        if (roundedSprite != null) return roundedSprite;
-        Texture2D texture = CreateShapeTexture(64, false);
-        roundedSprite = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 64, 0, SpriteMeshType.FullRect, new Vector4(18, 18, 18, 18));
-        return roundedSprite;
     }
 
     private static Sprite GetCircleSprite()

@@ -79,6 +79,17 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
         yield return Load("ancient_rome");if(finished)yield break;
         Check(WorldStateContext.Snapshot().Contains("Roman market stall"),"Provider context includes actual market destinations");
         yield return Walk("take me to market","Market");yield return Walk("take me to arena viewing","Arena terrace");
+        var map=FindAnyObjectByType<WorldMapOverlay>();Check(map!=null,"Rome has an in-world map");
+        if(map!=null)
+        {
+            map.Open();yield return new WaitForSecondsRealtime(.5f);
+            Check(map.IsOpen&&map.HasPlan&&map.PlaceCount>0,"Rome map draws its walkable plan and lists named places ("+map.PlaceCount+": "+string.Join(", ",map.Places)+")");
+            string place=map.Places.FirstOrDefault(p=>p.IndexOf("market",StringComparison.OrdinalIgnoreCase)>=0)??map.Places.FirstOrDefault();
+            var mapWalk=place!=null?map.WalkTo(place):null;
+            Check(mapWalk!=null&&mapWalk.accepted&&!map.IsOpen,"Choosing a place on the map starts a walk and closes the map ("+place+")");
+            float mapUntil=Time.realtimeSinceStartup+70;while(mapWalk!=null&&!mapWalk.Terminal&&Time.realtimeSinceStartup<mapUntil)yield return null;
+            Check(mapWalk!=null&&mapWalk.Succeeded,"Map walk arrives at "+place);
+        }
         var walk=VoiceCommandRouter.Execute("move me backward ten meters");VoiceCommandRouter.Execute("stop");yield return null;Check(!FindAnyObjectByType<VoicePlayerNavigation>().IsWalking,"Stop cancels actual visitor motor");
         yield return Load("classroom");if(finished)yield break;ExplorationNotebook.Reset();
         string[] models={"Atom","Solar System","Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus","Neptune","Plant Cell","Animal Cell","DNA","Human Heart","Water Cycle","Electric Circuit","Water Molecule","Volcano","Pythagorean Theorem","Plant","Animal Anatomy","Sunflower","Oak Tree","Light Spectrum","Periodic Table","Triceratops","Fern","Apollo 11"};
@@ -161,7 +172,7 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
             front?.ShowMenu();front?.StartExperience();yield return new WaitForSecondsRealtime(.7f);
             Check(FindAnyObjectByType<WalkableGuideFollower>()?.enabled==true,"Guide movement restored after leaving website menu");
         }
-        foreach(string name in new[]{"VisitHeader","SwitchGuideCharacter","Optional practice","ToggleConversation","RevealWorlds","OpenCafeMenu"})
+        foreach(string name in new[]{"VisitHeader","SwitchGuideCharacter","Optional practice","OpenWorldMap","ToggleConversation","RevealWorlds","OpenCafeMenu"})
         {
             var target=GameObject.Find(name);if(target==null)continue;var button=target.GetComponent<Button>()??target.GetComponentInChildren<Button>();if(button==null)continue;
             button.onClick.Invoke();yield return new WaitForSecondsRealtime(1.2f);Canvas.ForceUpdateCanvases();RecordOverflow(label+"-"+name,VisibleLabels());yield return Capture(label+"-"+name);

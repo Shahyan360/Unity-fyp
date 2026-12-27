@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>One restrained visit drawer shared by the hub and every destination.</summary>
 public sealed class WorldVisitControls:MonoBehaviour
@@ -7,6 +8,7 @@ public sealed class WorldVisitControls:MonoBehaviour
     private GameObject drawer;
     private GameObject displayOptions;
     private GameObject preferences, notebook;
+    private Button preferencesTab, displayTab, notebookTab;
     public GameObject SettingsPanel=>drawer;
     public void ShowSettings()
     {
@@ -22,6 +24,14 @@ public sealed class WorldVisitControls:MonoBehaviour
         preferences.SetActive(page == preferences);
         displayOptions.SetActive(page == displayOptions);
         notebook.SetActive(page == notebook);
+        // The open page's tab is filled with the world accent.
+        StyleTab(preferencesTab, page == preferences);
+        StyleTab(displayTab, page == displayOptions);
+        StyleTab(notebookTab, page == notebook);
+    }
+    private static void StyleTab(Button tab, bool active)
+    {
+        if (tab != null) LumenUiStyle.StyleButton(tab, active, LumenUiStyle.CurrentAccent);
     }
     private void Close()
     {
@@ -35,18 +45,27 @@ public sealed class WorldVisitControls:MonoBehaviour
     {var owner=canvas.gameObject.AddComponent<WorldVisitControls>();owner.Build(canvas.transform,scene);LumenActivityPanel.Install(canvas);}
     private void Build(Transform root,string scene)
     {
-        string title=scene.StartsWith("Home")?"LUMEN / DISCOVER":scene=="HistoricalPlace"?"ANCIENT ROME":scene=="Cafestore"?"THE CAFE":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"MUSEUM":"CLASSROOM";
-        var header=Panel(root,"VisitHeader",new Vector2(.025f,.925f),new Vector2(.545f,.985f));
-        Label(header.transform,title,new Vector2(.035f,.025f),new Vector2(.73f,.975f),22);
-        var open=Button(header.transform,"Settings",new Vector2(.76f,.08f),new Vector2(.97f,.92f));
-        drawer=Panel(root,"VisitSettings",new Vector2(.025f,.075f),new Vector2(.59f,.915f));
-        Label(drawer.transform,"Your preferences",new Vector2(.045f,.90f),new Vector2(.80f,.98f),25);
+        string title=scene.StartsWith("Home")?"LUMEN · DISCOVER":scene=="HistoricalPlace"?"ANCIENT ROME":scene=="Cafestore"?"THE CAFÉ":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"MUSEUM":"CLASSROOM";
+        // Top left: the world's name and Settings, then the guide chip beside them, then the status line below.
+        var column=LumenUiStyle.Group(root,"HudTopLeft",LumenUiStyle.Corner.TopLeft,true);
+        var row=LumenUiStyle.Row(column,"HudTopLeftRow");
+        var header=new GameObject("VisitHeader",typeof(RectTransform),typeof(Image));header.transform.SetParent(row,false);
+        var headerImage=LumenUiStyle.Surface(header.GetComponent<Image>(),LumenUiStyle.Chip,12f);
+        LumenUiStyle.Dot(header.transform,"World accent",LumenUiStyle.CurrentAccent,Vector2.zero,Vector2.one);
+        var heading=Label(header.transform,title,Vector2.zero,Vector2.one,15);heading.fontStyle=FontStyles.Bold;heading.characterSpacing=8f;
+        var open=Button(header.transform,"Settings",Vector2.zero,Vector2.one);
+        LumenUiStyle.FitToContent(open,14f,6f);
+        LumenUiStyle.FitToContent(headerImage,14f,5f,0f,10f);
+        header.GetComponent<HorizontalLayoutGroup>().padding=new RectOffset(14,5,5,5);
+        drawer=Panel(root,"VisitSettings",new Vector2(.018f,.075f),new Vector2(.59f,.915f));
+        LumenUiStyle.Surface(drawer.GetComponent<Image>(),LumenUiStyle.GlassSolid,18f);
+        var drawerTitle=Label(drawer.transform,"Your preferences",new Vector2(.045f,.90f),new Vector2(.80f,.98f),22);drawerTitle.fontStyle=FontStyles.Bold;
         Button(drawer.transform,"Close",new Vector2(.81f,.905f),new Vector2(.96f,.975f)).onClick.AddListener(Close);
-        preferences = Panel(drawer.transform,"Preferences",new Vector2(.025f,.035f),new Vector2(.975f,.78f));
-        notebook = Panel(drawer.transform,"Discovery notebook",new Vector2(.025f,.035f),new Vector2(.975f,.78f));
-        Button(drawer.transform,"Preferences",new Vector2(.045f,.80f),new Vector2(.33f,.88f)).onClick.AddListener(()=>ShowPage(preferences));
-        Button(drawer.transform,"Display",new Vector2(.35f,.80f),new Vector2(.65f,.88f)).onClick.AddListener(()=>ShowPage(displayOptions));
-        Button(drawer.transform,"Notebook",new Vector2(.67f,.80f),new Vector2(.95f,.88f)).onClick.AddListener(()=>{ShowPage(notebook);StartCoroutine(RefreshNotes());});
+        preferences = Page(drawer.transform,"Preferences");
+        notebook = Page(drawer.transform,"Discovery notebook");
+        preferencesTab=Button(drawer.transform,"Preferences",new Vector2(.045f,.80f),new Vector2(.33f,.88f));preferencesTab.onClick.AddListener(()=>ShowPage(preferences));
+        displayTab=Button(drawer.transform,"Display",new Vector2(.35f,.80f),new Vector2(.65f,.88f));displayTab.onClick.AddListener(()=>ShowPage(displayOptions));
+        notebookTab=Button(drawer.transform,"Notebook",new Vector2(.67f,.80f),new Vector2(.95f,.88f));notebookTab.onClick.AddListener(()=>{ShowPage(notebook);StartCoroutine(RefreshNotes());});
         var quality=Button(preferences.transform,"Graphics: "+WorldPresentationQuality.SelectedQuality,new Vector2(.045f,.73f),new Vector2(.49f,.81f));
         quality.onClick.AddListener(()=>quality.GetComponentInChildren<TMP_Text>().text="Graphics: "+WorldPresentationQuality.CycleQuality());
         var cues=Button(preferences.transform,"UI cues: "+LumenPreferences.GetInt("Lumen.UIVolume",80)+"%",new Vector2(.51f,.73f),new Vector2(.95f,.81f));
@@ -75,15 +94,17 @@ public sealed class WorldVisitControls:MonoBehaviour
         visual.onClick.AddListener(()=>{bool on=LumenPreferences.GetInt("Lumen.VisualAids",1)==0;LumenPreferences.SetInt("Lumen.VisualAids",on?1:0);LumenPreferences.Save();if(!on)GeminiLiveConversation.Instance?.Images?.ResetConversation();visual.GetComponentInChildren<TMP_Text>().text=VisualLabel();});
         var connection=Button(preferences.transform,ConnectionLabel(),new Vector2(.045f,.37f),new Vector2(.95f,.45f));
         connection.onClick.AddListener(()=>{bool offline=LumenPreferences.GetInt("Lumen.Offline",0)==0;if(offline)FindAnyObjectByType<SocialCoachingController>()?.EndPractice();LumenPreferences.SetInt("Lumen.Offline",offline?1:0);LumenPreferences.Save();GeminiLiveConversation.Instance?.Reconnect();connection.GetComponentInChildren<TMP_Text>().text=ConnectionLabel();});
-        Label(preferences.transform,"Changes apply across your destinations. Use Display for audio and pointer controls.",new Vector2(.045f,.04f),new Vector2(.95f,.24f),17);
+        Label(preferences.transform,"Changes apply across your destinations. Use Display for audio and pointer controls.",new Vector2(.045f,.04f),new Vector2(.95f,.24f),16).color=LumenUiStyle.Mute;
         var forget=Button(notebook.transform,"Forget conversation",new Vector2(.045f,.055f),new Vector2(.49f,.16f));
         forget.onClick.AddListener(()=>{VisitorConversationMemory.Reset();FindAnyObjectByType<AIClient>()?.ResetSession();GeminiLiveConversation.Instance?.Reconnect();});
         var reset=Button(notebook.transform,"Reset discoveries",new Vector2(.51f,.055f),new Vector2(.95f,.16f));
         reset.onClick.AddListener(()=>{ExplorationNotebook.Reset();StartCoroutine(RefreshNotes());});
-        Label(notebook.transform,"DISCOVERY NOTEBOOK / LOCAL TO THIS DEVICE",new Vector2(.045f,.83f),new Vector2(.95f,.96f),17);
+        var notebookHeading=Label(notebook.transform,"DISCOVERY NOTEBOOK · SAVED ON THIS DEVICE",new Vector2(.045f,.83f),new Vector2(.95f,.96f),14);
+        notebookHeading.color=LumenUiStyle.CurrentAccent;notebookHeading.fontStyle=FontStyles.Bold;notebookHeading.characterSpacing=6f;
         var scrollRoot=Panel(notebook.transform,"Notebook scroll",new Vector2(.045f,.20f),new Vector2(.95f,.81f));
+        LumenUiStyle.Surface(scrollRoot.GetComponent<Image>(),new Color(0f,0f,0f,.22f),12f,false);
         var scroll=scrollRoot.AddComponent<UnityEngine.UI.ScrollRect>();scroll.horizontal=false;scroll.vertical=true;scroll.movementType=UnityEngine.UI.ScrollRect.MovementType.Clamped;
-        var viewport=Panel(scrollRoot.transform,"Viewport",Vector2.zero,Vector2.one);viewport.AddComponent<UnityEngine.UI.Mask>().showMaskGraphic=false;notesViewport=(RectTransform)viewport.transform;scroll.viewport=notesViewport;
+        var viewport=Panel(scrollRoot.transform,"Viewport",Vector2.zero,Vector2.one);viewport.GetComponent<Image>().color=Color.white;viewport.AddComponent<UnityEngine.UI.Mask>().showMaskGraphic=false;notesViewport=(RectTransform)viewport.transform;scroll.viewport=notesViewport;
         var content=new GameObject("Content",typeof(RectTransform),typeof(UnityEngine.UI.VerticalLayoutGroup),typeof(UnityEngine.UI.ContentSizeFitter));content.transform.SetParent(viewport.transform,false);
         var contentRect=(RectTransform)content.transform;contentRect.anchorMin=new Vector2(0,1);contentRect.anchorMax=Vector2.one;contentRect.pivot=new Vector2(.5f,1);contentRect.offsetMin=contentRect.offsetMax=Vector2.zero;scroll.content=contentRect;
         var layout=content.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();layout.childControlWidth=layout.childControlHeight=true;layout.childForceExpandHeight=false;layout.padding=new RectOffset(8,8,8,8);
@@ -96,8 +117,9 @@ public sealed class WorldVisitControls:MonoBehaviour
     }
     private void BuildDisplayOptions()
     {
-        displayOptions=Panel(drawer.transform,"Display sound and pointer",new Vector2(.025f,.035f),new Vector2(.975f,.78f));
-        Label(displayOptions.transform,"DISPLAY & SOUND",new Vector2(.06f,.87f),new Vector2(.94f,.97f),24);
+        displayOptions=Page(drawer.transform,"Display sound and pointer");
+        var displayHeading=Label(displayOptions.transform,"DISPLAY & SOUND",new Vector2(.06f,.87f),new Vector2(.94f,.97f),14);
+        displayHeading.color=LumenUiStyle.CurrentAccent;displayHeading.fontStyle=FontStyles.Bold;displayHeading.characterSpacing=6f;
         var master=Button(displayOptions.transform,"Master volume: "+LumenPreferences.GetInt("Lumen.MasterVolume",100)+"%",new Vector2(.06f,.73f),new Vector2(.94f,.83f));
         master.onClick.AddListener(()=>
         {
@@ -137,7 +159,7 @@ public sealed class WorldVisitControls:MonoBehaviour
             resolution.GetComponentInChildren<TMP_Text>().text="Resolution: "+next.x+" × "+next.y;
         });
 #endif
-        Label(displayOptions.transform,"Speech and UI cue levels are in Preferences.\nTab: focus · Enter: choose · Esc: close",new Vector2(.06f,.17f),new Vector2(.94f,.30f),17);
+        Label(displayOptions.transform,"Speech and UI cue levels are in Preferences.\nTab: focus · Enter: choose · Esc: close",new Vector2(.06f,.17f),new Vector2(.94f,.30f),16).color=LumenUiStyle.Mute;
         Button(displayOptions.transform,"BACK TO PREFERENCES",new Vector2(.06f,.04f),new Vector2(.94f,.14f)).onClick.AddListener(()=>ShowPage(preferences));
         displayOptions.SetActive(false);
     }
@@ -155,18 +177,25 @@ public sealed class WorldVisitControls:MonoBehaviour
     private static GameObject Panel(Transform root,string name,Vector2 min,Vector2 max)
     {
         var go=new GameObject(name,typeof(RectTransform),typeof(UnityEngine.UI.Image));go.transform.SetParent(root,false);Place((RectTransform)go.transform,min,max);
-        go.GetComponent<UnityEngine.UI.Image>().color=new Color(.055f,.105f,.12f,.985f);return go;
+        LumenUiStyle.Surface(go.GetComponent<Image>(),LumenUiStyle.GlassSolid,14f);return go;
+    }
+    /// <summary>A transparent page inside the drawer.</summary>
+    private static GameObject Page(Transform drawer,string name)
+    {
+        var page=Panel(drawer,name,new Vector2(.025f,.035f),new Vector2(.975f,.78f));
+        LumenUiStyle.Surface(page.GetComponent<Image>(),Color.clear,14f,false);page.GetComponent<Image>().raycastTarget=false;return page;
     }
     private static TMP_Text Label(Transform root,string value,Vector2 min,Vector2 max,float size)
     {
         var go=new GameObject("Label",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(root,false);
-        var label=go.GetComponent<TMP_Text>();Place(label.rectTransform,min,max);label.text=value;label.fontSize=size;label.color=new Color(.96f,.95f,.91f);label.font=TMP_Settings.defaultFontAsset;label.raycastTarget=false;label.alignment=TextAlignmentOptions.MidlineLeft;label.richText=false;return label;
+        var label=go.GetComponent<TMP_Text>();Place(label.rectTransform,min,max);label.text=value;label.fontSize=size;label.color=LumenUiStyle.Paper;label.font=LumenUiStyle.Font;label.raycastTarget=false;label.alignment=TextAlignmentOptions.MidlineLeft;label.richText=false;return label;
     }
     private static UnityEngine.UI.Button Button(Transform root,string value,Vector2 min,Vector2 max)
     {
-        var go=Panel(root,"VisitButton "+value,min,max);go.GetComponent<UnityEngine.UI.Image>().color=new Color(.12f,.26f,.28f);
+        var go=Panel(root,"VisitButton "+value,min,max);
         var button=go.AddComponent<UnityEngine.UI.Button>();button.targetGraphic=go.GetComponent<UnityEngine.UI.Image>();
-        Label(go.transform,value,new Vector2(.04f,.06f),new Vector2(.96f,.94f),18).alignment=TextAlignmentOptions.Center;return button;
+        Label(go.transform,value,new Vector2(.04f,.06f),new Vector2(.96f,.94f),16).alignment=TextAlignmentOptions.Center;
+        LumenUiStyle.StyleButton(button);return button;
     }
     private static void Place(RectTransform rect,Vector2 min,Vector2 max){rect.anchorMin=min;rect.anchorMax=max;rect.offsetMin=rect.offsetMax=Vector2.zero;}
 }

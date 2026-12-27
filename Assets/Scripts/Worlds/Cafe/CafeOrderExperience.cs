@@ -30,6 +30,9 @@ public sealed class CafeOrderExperience : MonoBehaviour
     private TMP_Text statusLabel;
     private TMP_Text serviceLabel;
     private Button placeOrderButton;
+    private Button pickupButton;
+    private Button tableButton;
+    private static readonly Color CafeGreen = LumenUiStyle.Accent("cafe");
     private GameObject modal;
     private ChatUIManager chat;
     private CursorLockMode cursorBeforeModal;
@@ -101,7 +104,7 @@ public sealed class CafeOrderExperience : MonoBehaviour
         modal = new GameObject("CafeOrderOverlay", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
         modal.transform.SetParent(parent, false);
         Image veil = modal.GetComponent<Image>();
-        veil.color = new Color(0.012f, 0.022f, 0.037f, 0.86f);
+        veil.color = new Color(0.012f, 0.022f, 0.037f, 0.93f);
         Rect(veil.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         CanvasGroup group = modal.GetComponent<CanvasGroup>();
         group.interactable = true;
@@ -109,34 +112,37 @@ public sealed class CafeOrderExperience : MonoBehaviour
 
         Image panel = MakePanel(modal.transform, "CafeMenuPanel", new Color(0.075f, 0.09f, 0.115f, 1f),
             new Vector2(0.055f, 0.035f), new Vector2(0.945f, 0.965f));
-        AddText(panel.transform, "MenuEyebrow", "CAFE / PRACTICE ORDER", 12, new Color(0.95f, 0.67f, 0.40f), FontStyles.Bold,
+        LumenUiStyle.Surface(panel, LumenUiStyle.GlassSolid, 18f);
+        var eyebrow = AddText(panel.transform, "MenuEyebrow", "CAFÉ · PRACTICE ORDER", 12, CafeGreen, FontStyles.Bold,
             new Vector2(0.045f, 0.935f), new Vector2(0.55f, 0.995f), TextAlignmentOptions.Left);
-        AddText(panel.transform, "MenuTitle", "A little something?", 31, new Color(0.97f, 0.94f, 0.88f), FontStyles.Bold,
+        eyebrow.characterSpacing = 6f;
+        AddText(panel.transform, "MenuTitle", "A little something?", 31, LumenUiStyle.Paper, FontStyles.Bold,
             new Vector2(0.045f, 0.84f), new Vector2(0.94f, 0.935f), TextAlignmentOptions.Left);
-        AddText(panel.transform, "MenuDescription", "Simulation only. No real payment.", 14, new Color(0.73f, 0.77f, 0.79f), FontStyles.Normal,
+        AddText(panel.transform, "MenuDescription", "Simulation only. No real payment.", 14, LumenUiStyle.Mute, FontStyles.Normal,
             new Vector2(0.045f, 0.79f), new Vector2(0.94f, 0.84f), TextAlignmentOptions.Left);
 
         for (int i = 0; i < Menu.Length; i++) BuildItemRow(panel.transform, i);
 
-        Button pickup = MakeButton(panel.transform, "PickupChoice", "PICK UP", new Color(0.22f, 0.63f, 0.58f),
+        // Pickup or table service: the chosen one is filled with the café green.
+        pickupButton = MakeButton(panel.transform, "PickupChoice", "Pick up", CafeGreen,
             new Vector2(0.045f, 0.11f), new Vector2(0.47f, 0.18f), true);
-        Button table = MakeButton(panel.transform, "TableChoice", "TABLE SERVICE", new Color(0.18f, 0.23f, 0.28f),
+        tableButton = MakeButton(panel.transform, "TableChoice", "Table service", new Color(0.18f, 0.23f, 0.28f),
             new Vector2(0.49f, 0.11f), new Vector2(0.95f, 0.18f), true);
-        pickup.onClick.AddListener(() => { serviceMethod = "Pickup"; RefreshTotal(); });
-        table.onClick.AddListener(() => { serviceMethod = "Table service"; RefreshTotal(); });
-        serviceLabel = AddText(panel.transform, "ServiceLabel", "Pickup selected", 12, new Color(0.70f, 0.87f, 0.80f), FontStyles.Normal,
+        pickupButton.onClick.AddListener(() => { serviceMethod = "Pickup"; RefreshTotal(); });
+        tableButton.onClick.AddListener(() => { serviceMethod = "Table service"; RefreshTotal(); });
+        serviceLabel = AddText(panel.transform, "ServiceLabel", "Pickup selected", 12, LumenUiStyle.Mute, FontStyles.Normal,
             new Vector2(0.045f, 0.062f), new Vector2(0.46f, 0.11f), TextAlignmentOptions.Left);
-        totalLabel = AddText(panel.transform, "OrderTotal", "Total  ·  Rs 0", 17, new Color(0.97f, 0.94f, 0.88f), FontStyles.Bold,
+        totalLabel = AddText(panel.transform, "OrderTotal", "Total  ·  Rs 0", 17, LumenUiStyle.Paper, FontStyles.Bold,
             new Vector2(0.50f, 0.062f), new Vector2(0.95f, 0.11f), TextAlignmentOptions.Right);
-        statusLabel = AddText(panel.transform, "OrderStatus", "", 13, new Color(0.61f, 0.87f, 0.74f), FontStyles.Normal,
+        statusLabel = AddText(panel.transform, "OrderStatus", "", 13, CafeGreen, FontStyles.Normal,
             new Vector2(0.045f, 0.005f), new Vector2(0.55f, 0.062f), TextAlignmentOptions.Left);
-        placeOrderButton = MakeButton(panel.transform, "PlaceOrder", "PLACE ORDER  ·  Rs 0", new Color(0.95f, 0.69f, 0.42f),
+        placeOrderButton = MakeButton(panel.transform, "PlaceOrder", "Order  ·  Rs 0", LumenUiStyle.Glow,
             new Vector2(0.57f, 0.005f), new Vector2(0.95f, 0.062f), true);
         placeOrderButton.onClick.AddListener(PlaceOrder);
-        Button close = MakeButton(panel.transform, "CloseMenu", "CLOSE", new Color(0.18f, 0.23f, 0.28f),
+        Button close = MakeButton(panel.transform, "CloseMenu", "Close", new Color(0.18f, 0.23f, 0.28f),
             new Vector2(0.81f, 0.935f), new Vector2(0.95f, 0.995f), true);
         close.onClick.AddListener(Hide);
-        var cancel=MakeButton(panel.transform,"CancelOrder","RESET",new Color(.18f,.23f,.28f),new Vector2(.63f,.935f),new Vector2(.79f,.995f),true);
+        var cancel=MakeButton(panel.transform,"CancelOrder","Reset",new Color(.18f,.23f,.28f),new Vector2(.63f,.935f),new Vector2(.79f,.995f),true);
         cancel.onClick.AddListener(CancelOrder);
         modal.SetActive(false);
     }
@@ -147,15 +153,16 @@ public sealed class CafeOrderExperience : MonoBehaviour
         float bottom = top - 0.094f;
         Image row = MakePanel(parent, "MenuItem_" + index, new Color(0.11f, 0.13f, 0.16f, 1f),
             new Vector2(0.055f, bottom), new Vector2(0.945f, top));
-        AddText(row.transform, "ItemName", Menu[index].name, 16, new Color(0.95f, 0.93f, 0.88f), FontStyles.Bold,
+        LumenUiStyle.Surface(row, LumenUiStyle.Raised, 12f);
+        AddText(row.transform, "ItemName", Menu[index].name, 16, LumenUiStyle.Paper, FontStyles.Bold,
             new Vector2(0.035f, 0.50f), new Vector2(0.64f, 0.995f), TextAlignmentOptions.Left);
-        AddText(row.transform, "ItemDetails", Menu[index].details, 12, new Color(0.66f, 0.71f, 0.75f), FontStyles.Normal,
+        AddText(row.transform, "ItemDetails", Menu[index].details, 12, LumenUiStyle.Mute, FontStyles.Normal,
             new Vector2(0.035f, 0.005f), new Vector2(0.67f, 0.50f), TextAlignmentOptions.Left);
-        AddText(row.transform, "ItemPrice", "Rs " + Menu[index].price, 13, new Color(0.92f, 0.72f, 0.49f), FontStyles.Bold,
+        AddText(row.transform, "ItemPrice", "Rs " + Menu[index].price, 13, LumenUiStyle.Glow, FontStyles.Bold,
             new Vector2(0.66f, 0.28f), new Vector2(0.82f, 0.77f), TextAlignmentOptions.Right);
         Button minus = MakeButton(row.transform, "Minus", "−", new Color(0.20f, 0.25f, 0.29f), new Vector2(0.835f, 0.18f), new Vector2(0.89f, 0.82f), true);
-        Button plus = MakeButton(row.transform, "Plus", "+", new Color(0.22f, 0.63f, 0.58f), new Vector2(0.925f, 0.18f), new Vector2(0.98f, 0.82f), true);
-        itemQuantityLabels[index] = AddText(row.transform, "Quantity", "0", 13, new Color(0.95f, 0.93f, 0.88f), FontStyles.Bold,
+        Button plus = MakeButton(row.transform, "Plus", "+", CafeGreen, new Vector2(0.925f, 0.18f), new Vector2(0.98f, 0.82f), true);
+        itemQuantityLabels[index] = AddText(row.transform, "Quantity", "0", 13, LumenUiStyle.Paper, FontStyles.Bold,
             new Vector2(0.885f, 0.18f), new Vector2(0.93f, 0.82f), TextAlignmentOptions.Center);
         int item = index;
         minus.onClick.AddListener(() => ChangeQuantity(item, -1));
@@ -178,10 +185,12 @@ public sealed class CafeOrderExperience : MonoBehaviour
         if (placeOrderButton != null)
         {
             TMP_Text buttonText = placeOrderButton.GetComponentInChildren<TMP_Text>();
-            if (buttonText != null) buttonText.text = orderReady ? "COLLECT  #" + currentOrderNumber : orderInProgress ? "PREPARING  #" + currentOrderNumber : "ORDER  ·  Rs " + total;
+            if (buttonText != null) buttonText.text = orderReady ? "Collect  #" + currentOrderNumber : orderInProgress ? "Preparing  #" + currentOrderNumber + "…" : "Order  ·  Rs " + total;
             placeOrderButton.interactable = orderReady || (!orderInProgress && total > 0);
         }
         if (serviceLabel != null) serviceLabel.text = serviceMethod + " selected";
+        LumenUiStyle.StyleButton(pickupButton, serviceMethod == "Pickup", CafeGreen);
+        LumenUiStyle.StyleButton(tableButton, serviceMethod != "Pickup", CafeGreen);
     }
 
     private void PlaceOrder()
@@ -282,7 +291,7 @@ public sealed class CafeOrderExperience : MonoBehaviour
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
         TMP_Text text = go.GetComponent<TMP_Text>();
-        text.font = TMP_Settings.defaultFontAsset;
+        text.font = LumenUiStyle.Font;
         text.text = content;
         text.fontSize = size;
         text.color = color;
@@ -306,13 +315,11 @@ public sealed class CafeOrderExperience : MonoBehaviour
         image.raycastTarget = true;
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = Color.Lerp(color, Color.white, 0.13f);
-        colors.pressedColor = Color.Lerp(color, Color.black, 0.14f);
-        button.colors = colors;
-        Color labelColor = color.grayscale < .42f ? new Color(.93f,.96f,.96f) : new Color(.04f,.06f,.08f);
-        AddText(go.transform, "Label", title, compact ? 12 : 15, labelColor, FontStyles.Bold,
+        AddText(go.transform, "Label", title, compact ? 13 : 15, LumenUiStyle.Paper, FontStyles.Bold,
             new Vector2(0.03f, 0.03f), new Vector2(0.97f, 0.97f), TextAlignmentOptions.Center);
+        // Bright fills are accent buttons; dark ones are the shared quiet chip.
+        bool primary = color.grayscale >= .42f;
+        LumenUiStyle.StyleButton(button, primary, color);
         return button;
     }
 

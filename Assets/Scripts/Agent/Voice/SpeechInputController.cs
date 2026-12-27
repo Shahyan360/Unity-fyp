@@ -33,7 +33,7 @@ public sealed class SpeechInputController:MonoBehaviour
     private struct Capture {public byte[] wav;public bool forced;}
     private readonly Queue<Capture> pending=new Queue<Capture>();
     private UnityWebRequest active;
-    private TMP_Text statusText;private GameObject statusCanvas;
+    private TMP_Text statusText;private GameObject statusCanvas;private Image statusDot;private float heardAt=-100f;
     private string state="Starting microphone",lastHeard="";
     public string State=>state;
     public string LastTranscript=>lastHeard;
@@ -129,7 +129,7 @@ public sealed class SpeechInputController:MonoBehaviour
         if (statusText != null && Time.unscaledTime >= nextCheck)
         {
             nextCheck = Time.unscaledTime + .15f;
-            statusText.text = (listening ? "MIC ON · click to send" : "MIC OFF · click to speak") + "  |  " + state;
+            statusText.text = PillText(listening, listening ? "Listening · click to send" : "Mic off · click to speak");
         }
 #else
         if(listening && Time.unscaledTime>=listenUntil)
@@ -176,7 +176,7 @@ public sealed class SpeechInputController:MonoBehaviour
         if(statusText!=null&&Time.unscaledTime>=nextCheck)
         {
             nextCheck=Time.unscaledTime+.15f;
-            statusText.text="M / MIC "+(listening||forced?"ON":"OFF — M to talk or hold V")+"  |  "+state+(string.IsNullOrEmpty(lastHeard)?"":"  |  Heard: "+lastHeard);
+            statusText.text=PillText(listening||forced,listening||forced?(state=="Hearing you"?"Hearing you…":state=="Understanding your words"?"Understanding…":"Listening · M to stop"):"Mic off · press M or hold V");
         }
 #endif
     }
@@ -275,23 +275,36 @@ public sealed class SpeechInputController:MonoBehaviour
             foreach(Match m in Regex.Matches(text.ToLowerInvariant(),@"[a-z]{4,}"))if(topic.Contains(m.Value))addressed=true;
             if(!addressed)return false;
         }
-        lastHeard=text.Length>90?text.Substring(0,90)+"...":text;
+        lastHeard=text.Length>90?text.Substring(0,90)+"...":text;heardAt=Time.unscaledTime;
         chat=FindAnyObjectByType<ChatUIManager>();homeChat=FindAnyObjectByType<HomeUIManager>();
         if(chat!=null)chat.SubmitVoiceTranscription(text);else homeChat?.SubmitVoiceTranscription(text);
         return chat!=null||homeChat!=null;
     }
+    /// <summary>Short pill wording: a problem stays visible, a fresh transcript shows briefly, otherwise the hint.</summary>
+    private string PillText(bool on,string hint)
+    {
+        string current=state??"";
+        bool problem=current.StartsWith("No microphone")||current.StartsWith("Microphone unavailable")||current.StartsWith("Speech service")||current.Contains("unavailable");
+        if(statusDot!=null)statusDot.color=problem?LumenUiStyle.Alert:on?LumenUiStyle.Ready:LumenUiStyle.Mute;
+        if(problem)return current.Length>64?current.Substring(0,61)+"…":current;
+        if(!string.IsNullOrEmpty(lastHeard)&&Time.unscaledTime-heardAt<6f)return "Heard: “"+(lastHeard.Length>26?lastHeard.Substring(0,24)+"…":lastHeard)+"”";
+        return hint;
+    }
     private void BuildControl()
     {
+        // A compact pill at the bottom centre, on the same 1280×720 scale as the world HUD.
         statusCanvas=new GameObject("Voice listening control",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=statusCanvas.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=120;
-        var scaler=statusCanvas.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);
-        var button=new GameObject("Toggle microphone",typeof(RectTransform),typeof(Image),typeof(Button));button.transform.SetParent(statusCanvas.transform,false);
-        var rect=button.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.025f,.007f);rect.anchorMax=new Vector2(.975f,.041f);rect.offsetMin=rect.offsetMax=Vector2.zero;
-        button.GetComponent<Image>().color=new Color(.035f,.10f,.12f,.96f);button.GetComponent<Button>().onClick.AddListener(ToggleListening);
+        var scaler=statusCanvas.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=.5f;
+        var group=LumenUiStyle.Group(statusCanvas.transform,"HudBottomCentre",LumenUiStyle.Corner.BottomCenter);
+        var button=new GameObject("Toggle microphone",typeof(RectTransform),typeof(Image),typeof(Button));button.transform.SetParent(group,false);
+        button.GetComponent<Button>().targetGraphic=button.GetComponent<Image>();button.GetComponent<Button>().onClick.AddListener(ToggleListening);
+        statusDot=LumenUiStyle.Dot(button.transform,"Microphone dot",LumenUiStyle.Mute,Vector2.zero,Vector2.one);
         var label=new GameObject("Microphone status",typeof(RectTransform),typeof(TextMeshProUGUI));label.transform.SetParent(button.transform,false);
-        statusText=label.GetComponent<TextMeshProUGUI>();statusText.rectTransform.anchorMin=Vector2.zero;statusText.rectTransform.anchorMax=Vector2.one;
-        statusText.rectTransform.offsetMin=new Vector2(12,0);statusText.rectTransform.offsetMax=new Vector2(-12,0);statusText.font=TMP_Settings.defaultFontAsset;
-        statusText.fontSize=18;statusText.color=new Color(.72f,.92f,.86f);statusText.alignment=TextAlignmentOptions.MidlineLeft;statusText.raycastTarget=false;
+        statusText=label.GetComponent<TextMeshProUGUI>();statusText.font=LumenUiStyle.Font;
+        statusText.fontSize=14;statusText.alignment=TextAlignmentOptions.MidlineLeft;statusText.raycastTarget=false;statusText.text="Mic off · press M or hold V";
+        LumenUiStyle.StyleButton(button.GetComponent<Button>(),false,null,12f,LumenUiStyle.Chip);
+        LumenUiStyle.FitToContent(button.GetComponent<Button>(),16f,10f,0f,8f);
     }
     private void OnDisable(){if(Instance==this)StopMicrophone();}
     private void OnDestroy(){if(Instance!=this)return;StopMicrophone();if(statusCanvas!=null)Destroy(statusCanvas);Instance=null;}
