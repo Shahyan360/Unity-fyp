@@ -1,6 +1,6 @@
 # Test plan and results
 
-- **Dates:** 2026-12-24 to 2026-12-26.
+- **Dates:** 2026-12-24 to 2026-12-27.
 - **Paths:** evidence paths are relative to `D:\Lumen-Redesign-20261224\`.
 - **Machine:** see [07-Performance](07-Performance.md#hardware-and-software).
 
@@ -21,10 +21,9 @@ A passing automated check is not a visual verification. Section 6 lists what was
 
 ## 2. End-to-end flow (production server)
 
-**Final run:** `logs/e2e-local-final6.txt`, screenshots in `screenshots/e2e-final6/`. This is the deployed build (`1902fdf`), served locally with `next start` against the stub.
+**Final run:** `logs/e2e-local-final8.txt` on the deployed build (`2b986a2`), served locally with `next start` against the stub and without the Gemini key. **22 of 22 passed.**
 
-- **Result: 22 of 22 passed.**
-- The details below are from this run. The previous final run (`logs/e2e-prod-final5.txt`, 22/22 in 390 s, CPU at 94 % from other applications) is in the run history.
+The measured details below are from the run on `1902fdf` (`logs/e2e-local-final6.txt`, screenshots in `screenshots/e2e-final6/`). Later builds changed only the Live AI route, the notes given to models, and some text. The earlier final run (`logs/e2e-prod-final5.txt`, 22/22 in 390 s, CPU at 94 % from other applications) is in the run history.
 
 | # | Check | Result and measured detail |
 |---|---|---|
@@ -64,7 +63,9 @@ Failures are kept here, not hidden.
 | `logs/e2e-prod-final3.txt` | production, opaque sheets | 22/22 | One screenshot (`06-settings.png`) caught a translucent sheet frame under load. It could not be reproduced (O6). |
 | `logs/e2e-prod-final4.txt` | production, label declutter | 21/22 | Portal "Continue in" timed out. A real problem on software rendering: the live Kai's WebGL context took 13–26 s to create after a world. Fixed (F15). |
 | `logs/e2e-prod-final5.txt` | production, build released first (`c4d990b`) | 22/22 | — |
-| `logs/e2e-local-final6.txt` | production, **deployed build** `1902fdf` (Live AI refusal handling, Knowledge mode answers) | **22/22** | — |
+| `logs/e2e-local-final6.txt` | production, build `1902fdf` (Live AI refusal handling, Knowledge mode answers) | 22/22 | — |
+| `logs/e2e-local-final7.txt` | production, build `c1a7b34` (Gemma 4 on the Gemini API; the stub stands in for it) | 22/22 | — |
+| `logs/e2e-local-final8.txt` | production, **deployed build** `2b986a2` (follow-up notes) | **22/22** | — |
 
 The tests themselves were also tightened along the way. The wall test now requires e ≤ 1.12 after walking until still, and the walk, wall and gaze checks read the camera position from the `?qa=1` test hook.
 
@@ -80,6 +81,17 @@ The live site's hosted models refuse every request (05, O13), so the scripted ru
 | Live AI question | `POST /api/chat` → 503 "Live AI isn't available on this site right now", with both models listed as 403 `customer_verification_required` | Same |
 | Five worlds in a browser (headless Edge, SwiftShader) | **5/5.** Each started in Knowledge mode, made 0 requests to Live AI, raised no page errors, and answered a suggestion chip and a typed question from verified notes (10 of 10 answers, no canned reply). Live in 5.8–9.6 s. | `logs/prod-knowledge.txt`, `screenshots/prod-knowledge/` |
 | Accounts API | **10/10.** Sign-up, session, a discovery saved, sign-out, a wrong password refused, sign-in, the discovery kept, deletion, and sign-in refused after deletion. A throwaway `example.com` account was used and deleted. | `logs/prod-accounts-roundtrip.txt` |
+
+**After Live AI moved to Google's free Gemini API (2026-12-27):**
+
+| Check | Result | Evidence |
+|---|---|---|
+| Live AI status | `GET /api/chat` → `{"ok":true,"model":"gemma-4-26b-a4b-it"}` | Command output in this session |
+| 10 questions across the five worlds, one every few seconds (`c1a7b34`) | **10/10 answered by Gemma 4.** First words after 1.1–4.4 s, full replies after 1.4–4.9 s. | `logs/prod-gemini-batch1.txt` |
+| Five worlds in a browser with Live AI (`c1a7b34`) | **5/5.** Every world showed "Live AI" and had no page errors. Both questions (a chip and a typed follow-up) were answered by `gemma-4-26b-a4b-it`, and each reply was complete 3.9–5.6 s after asking. One weak answer: "Who found it?" got "I am not certain" (fixed as F20). | `logs/prod-live.txt`, `screenshots/prod-live/` |
+| The same, after the follow-up fix (`2b986a2`) | **5/5.** "Who found it?" → "French soldiers found the stone in 1799 near the town of Rashid …"; "How many people could it hold?" → "roughly 50,000 spectators". Replies complete in 3.6–10.7 s; the slowest waited through busy retries. | `logs/prod-live2.txt`, `screenshots/prod-live2/` |
+
+Before deploying, the route was measured locally with the real key. Ten questions got 5 Gemma answers before the retry change and 8 after (`logs/route-gemini-batch1.txt`, `route-gemini-batch2.txt`). The browser e2e against the stub passed 22/22 on both builds (`logs/e2e-local-final7.txt`, `e2e-local-final8.txt`).
 
 The refusal handling was also rehearsed locally against a stub that refuses like the Gateway. With the status known, worlds start in Knowledge mode and make 0 requests. If the status is stale, the first question makes 1 request, shows "isn't available" and switches to Knowledge mode; the next question makes none (`logs/refusal-flow-local3.txt`, `screenshots/live-ai-refused-2/`).
 
@@ -101,9 +113,9 @@ The refusal handling was also rehearsed locally against a stub that refuses like
 
 | Check | Result | Evidence |
 |---|---|---|
-| `tsc --noEmit` | 0 errors | Run after every change, the last on 2026-12-26 |
+| `tsc --noEmit` | 0 errors | Run after every change, the last on 2026-12-27 |
 | ESLint | 0 problems | Same |
-| `next build` (production, Turbopack) | Exit 0, 19 routes | `logs/web-build-final10.txt` (deployed build) |
+| `next build` (production, Turbopack) | Exit 0, 19 routes | `logs/web-build-gemini4.txt` (deployed build); earlier `web-build-final10.txt` |
 | Knowledge mode answers | All 20 suggestion chips answered by a note (8 got the canned reply before); the follow-up "How many people could it hold?" after a Colosseum question returns the Colosseum note; 16 other questions spot-checked, including off-topic ones, which get the canned reply instead of a wrong note | `suggestion_audit.cjs` and `offline_extra.cjs`, run on the real `offlineAnswer` with jiti |
 | Backend pytest | 179 passed in 30.67 s, after the CORS origin change (one existing test extended). Earlier final: 179 in 22.94 s; baseline 179 in 18.11 s. | `logs/backend-pytest-final2.txt`, `logs/backend-pytest-final.txt`, `baseline/backend-pytest.txt` |
 | Secret scan | 0 matches in 32 changed or new repo text files and 105 evidence text files | Patterns: Google, OpenAI and Vercel key formats, private-key headers, JWTs, database URLs with passwords, `*_API_KEY=` assignments |
@@ -133,6 +145,7 @@ Unity's acceptance suites, a fresh Windows build and a WebGL build were **not ru
 | Kai live, baseline against final (unchanged) | `screenshots/kai-hair/kai-hair-baseline-vs-new.png` |
 | Every step of the final e2e run | `screenshots/e2e-prod-final5/` (18 images) |
 | Live site in Knowledge mode: the Courtyard and the café | `screenshots/prod-knowledge/hub.png`, `cafe.png` |
+| Live site with Live AI: the museum follow-up answered from the notes | `screenshots/prod-live2/museum.png` |
 | Refusal notice and Knowledge mode after a stale status (local) | `screenshots/live-ai-refused-2/b_cold_instance.png` |
 | World stills used by the portal and loading screens | `screenshots/stills-final/` |
 
@@ -140,7 +153,7 @@ Unity's acceptance suites, a fresh Windows build and a WebGL build were **not ru
 
 See [05-Issues → Not tested](05-Issues.md#not-tested). In short:
 
-- An answer from the hosted models (refused on the live site).
+- Live AI under many visitors at once.
 - Microphone and spoken output.
 - OS share sheets.
 - The account forms in a browser (the API was tested on the live site).

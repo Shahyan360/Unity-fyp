@@ -3,13 +3,13 @@
 Lumen is an embodied AI learning experience: a walkable hub and four guided destinations (Ancient Rome, the Museum, the Classroom and the Café) where AI guides talk, listen and explore beside you. It has three parts:
 
 - The desktop app and its local runtime generate every answer on your own computer, with no cloud AI calls.
-- The website answers through hosted open models by default, so visitors can start without downloading anything. When the hosted models are unavailable, it answers from verified notes and says so. It can also switch to the desktop runtime or to on-device browser AI.
+- The website answers through a hosted open model by default (Gemma 4 on Google's free Gemini API), so visitors can start without downloading anything. When it is busy, the website answers from verified notes and says so. It can also switch to the desktop runtime or to on-device browser AI.
 
 | Part | Folder | What it is |
 | --- | --- | --- |
 | Desktop 3D app | `Assets/` | Unity 6000.6.2f1 project with walkable worlds, embodied guides, voice in and out, and optional local accounts |
 | Local runtime | `embodied-ai-backend/` | Flask service: Qwen 3.5 2B through Ollama, Kokoro neural voices (Piper fallback), Whisper speech recognition, accounts and progress |
-| Website | `web/` | Next.js site at odyvia.vercel.app. A portal leads into five explorable three.js worlds with live 3D guides, plus a journal, postcards, quizzes and reading and motion settings. Live AI is the default: Gemma 4 31B, then gpt-oss-120b, through Vercel AI Gateway. Deploys to Vercel; see [web/README.md](web/README.md). |
+| Website | `web/` | Next.js site at odyvia.vercel.app. A portal leads into five explorable three.js worlds with live 3D guides, plus a journal, postcards, quizzes and reading and motion settings. Live AI is the default: Gemma 4 through Google's free Gemini API, with verified notes when it is busy. Deploys to Vercel; see [web/README.md](web/README.md). |
 
 ## Run locally
 

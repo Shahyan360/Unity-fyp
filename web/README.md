@@ -10,7 +10,7 @@ The world screen starts with **Live AI** and lets the visitor switch engines in 
 
 | Engine | When | What it uses |
 | --- | --- | --- |
-| **Live AI** (default) | On the deployed site, whenever the hosted models accept requests | `/api/chat` streams from hosted open models through Vercel AI Gateway: `google/gemma-4-31b-it`, then `openai/gpt-oss-120b` if the first fails. On Vercel the deployment's OIDC token authorises it, so no key is stored. If the Gateway refuses the account (no payment method or no credit), worlds start in Knowledge mode and the site says Live AI isn't reachable. |
+| **Live AI** (default) | On the deployed site | `/api/chat` streams from Gemma 4 (`gemma-4-26b-a4b-it`) through Google's Gemini API, using the `GEMINI_API_KEY` secret. Gemma has no paid tier there, so it is free of charge and can't be billed. Busy answers are retried for up to 10 s; after that, or when the free quota is used up, the guide answers from Knowledge mode for that question and says so. |
 | **Desktop runtime** | The Lumen backend is running on the same computer (`http://127.0.0.1:5000`) | Qwen 3.5 2B through Ollama, Kokoro neural voices, Whisper speech recognition. Fully local. |
 | **On-device browser AI** | Chrome or Edge with WebGPU, when the visitor opts in | Qwen 3.5 (2B or 0.8B) via WebLLM, downloaded once and cached |
 | **Knowledge mode** | When nothing else answers | The verified knowledge notes the desktop backend uses (`src/data/knowledge.json`). The interface says when it is answering from these notes. |
@@ -56,21 +56,22 @@ Requires Node.js 20.9 or later.
 
 Locally, Live AI needs one of these:
 
-- `AI_GATEWAY_API_KEY`;
-- `LLM_BASE_URL` and `LLM_API_KEY` for any OpenAI-compatible server, with an optional `LLM_MODELS` list.
+- `GEMINI_API_KEY`, a free Google AI Studio key (the default; `GEMINI_MODELS` changes the Gemma models);
+- `LLM_BASE_URL` and `LLM_API_KEY` for any OpenAI-compatible server, with an optional `LLM_MODELS` list. These are tried after Gemma;
+- `AI_GATEWAY_API_KEY` for Vercel AI Gateway, which needs a payment method on the Vercel team.
 
-Without either, the world falls back to Knowledge mode.
+Without any of them, the world falls back to Knowledge mode. Keep `GEMINI_MODELS` to Gemma models: Gemini models have a paid tier and would be billed if billing were turned on for the Google project.
 
 ## Deploy on Vercel
 
 1. Import the GitHub repository in Vercel and set **Root Directory** to `web`. The framework is detected as Next.js.
-2. **Live AI:** enable AI Gateway for the team. The deployment's OIDC token is used automatically. The Gateway refuses requests (`customer_verification_required`) until the team has a payment method, even for the free monthly credit, and models outside the free tier need purchased credits. Or point `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODELS` at another OpenAI-compatible provider.
+2. **Live AI (free):** create an API key in Google AI Studio, and add it to the Vercel project as a sensitive variable `GEMINI_API_KEY` for Production and Preview. Gemma 4 on the Gemini API is free of charge. On the free tier Google may use the prompts to improve its products, which the privacy page tells visitors. Without a Gemini key, the site falls back to Vercel AI Gateway through the deployment's OIDC token. The Gateway needs a payment method on the team, even for its free monthly credit.
 3. **Accounts:** add a Postgres database. In the project's **Storage** tab, add **Neon**, which sets `DATABASE_URL`, or paste any Postgres connection string. Tables are created automatically on first use.
 4. Add `AUTH_SECRET`, a long random string such as the output of `openssl rand -hex 32`.
 5. Optionally set `NEXT_PUBLIC_SITE_URL`. It defaults to `https://odyvia.vercel.app` for social previews.
 6. Deploy, then check:
    - `GET /api/health` reports `"accounts": "postgres"` when the database is connected.
-   - `GET /api/chat` reports `"ok": true` when Live AI is configured and accepted. When it is refused, `reason` says why, for example `customer_verification_required`. A refusal is re-checked every 5 minutes per server instance, so Live AI comes back on by itself once the account is fixed.
+   - `GET /api/chat` reports `"ok": true` when Live AI is configured and its key is accepted. For Gemini, this reads the model's description, which uses no generation quota. When a key is refused, `reason` says why, for example `API_KEY_INVALID`. A refusal is re-checked every 5 minutes per server instance, so Live AI comes back on by itself once the key is fixed.
 
 Without a database the site still renders, and the account pages explain that sign-up is being set up. It never silently loses accounts.
 

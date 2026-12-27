@@ -53,8 +53,8 @@ Checked 2026-12-24.
 | Next.js 16.5, React 19.3, Tailwind 4, motion, lucide-react | MIT (lucide: ISC) | — |
 | kokoro-js and Kokoro-82M weights | Apache-2.0 (weights); MIT (code) | The phonemiser path uses espeak-ng (GPLv3). Check the obligations before redistributing a bundle that includes it. |
 | @mlc-ai/web-llm (opt-in on-device AI) | Apache-2.0 | Downloads Qwen3.5 2B (Apache-2.0) only when the visitor asks for it |
-| Gemma 4 31B (default hosted model) | Apache-2.0 | Served through Vercel AI Gateway |
-| gpt-oss-120b (fallback hosted model) | Apache-2.0 plus the gpt-oss usage policy | — |
+| Gemma 4 26B A4B (default hosted model since 2026-12-27) | Apache-2.0 (the model) | Served by Google's Gemini API on its free tier. Use of the API falls under Google's Gemini API terms; on unpaid services Google may use prompts and responses to improve its products, which the privacy page discloses. |
+| Gemma 4 31B, gpt-oss-120b (previous Vercel AI Gateway defaults) | Apache-2.0; gpt-oss adds its usage policy | No longer called by default |
 | Blender 4.5.3 (build tool only) | GPL | It is not distributed. Files it outputs are not covered by the GPL. |
 | Playwright 1.66.1, Pillow (test tools only) | Apache-2.0 / HPND | Not shipped |
 

@@ -223,6 +223,33 @@ Third-party pages and one forum post disagree about whether the $5 credit recurs
 
 Live AI keeps the existing burst limit of questions per visitor per minute. It is best-effort and counted per server instance, so it is not a hard quota across Vercel instances. When the gateway fails or the credit runs out, the site falls back to Knowledge mode. This fallback is tested in the end-to-end flow. Check the current credit in the Vercel dashboard before a demo.
 
+**Outcome (2026-12-26)**
+
+On the live site the Gateway refused every request with `403 customer_verification_required`. The team has no payment method, and the owner chose not to add one. See 10a.
+
+## 10a. Free hosting: Gemma 4 on the Gemini API (checked 2026-12-27)
+
+**Evidence**
+
+- **Pricing.** Google's Gemini API pricing page (https://ai.google.dev/gemini-api/docs/pricing, now served at aistudio.google.com/docs/pricing) lists Gemma 4 as "Free of charge" on the free tier for input, output and caching. On the paid tier every Gemma line is "Not available". So a Gemma request has no price to bill.
+- **Data use.** The same page's free tier says "Content used to improve our products"; the paid tier says it is not.
+- **Rate limits.** The rate-limits page lists no Gemma values and says current limits "can be viewed in Google AI Studio". The limits are per project.
+- **Compatibility.** The OpenAI-compatible endpoint is `https://generativelanguage.googleapis.com/v1beta/openai/` and supports streaming.
+- **Measured with the project's key on 2026-12-27:**
+  - **Models listed:** `gemma-4-26b-a4b-it` and `gemma-4-31b-it`.
+  - **Thinking.** Gemma 4 thinks by default, and in the OpenAI-compatible mode the thinking appeared in the answer text. A thinking budget of 0 is rejected ("Thinking budget is not supported for this model"). `thinkingLevel: "minimal"` on the native API is accepted: first words in about 1.3 s, and the thought parts are flagged `thought: true`.
+  - **Availability.** Often "high demand" (503). Single calls got through 6 of 18 times (`logs/gemini-availability-1.txt`). Retrying the 26B model every 0.7 s answered 9 of 10 questions within six tries (`logs/gemini-retry-26b.txt`). When busy, the 31B model queued for 10–40 s.
+- **Other options checked (search results, December 2026), not used:**
+  - **Neon AI Gateway:** needs prepaid credits.
+  - **Cerebras:** reported to have dropped its free tier.
+  - **OpenRouter free models:** about 50 requests a day without credits.
+  - **Groq:** a free plan with no card, but it needs a sign-up by the owner.
+  - **Gemini Flash models:** have a free tier, but would be billed if billing were ever turned on for the Google project. Whether it is, could not be checked without spending.
+
+**Judgment**
+
+Use Gemma 4 26B on the Gemini API as Live AI, with quick retries and Knowledge mode as the fallback. It costs nothing in every case. A second free provider (for example Groq) can be added later with the existing `LLM_BASE_URL` / `LLM_API_KEY` settings, if the owner signs up.
+
 ## 11. Character and world assets
 
 The full provenance and file hashes are in [08-Assets-and-Licences](08-Assets-and-Licences.md).

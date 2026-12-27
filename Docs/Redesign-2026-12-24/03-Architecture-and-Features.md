@@ -13,13 +13,14 @@ Lumen has two clients that share the same worlds and guides:
 /                      Portal (Kai, four world portals, "Continue in …")
 /world/[slug]          WorldExperience  ── LiveWorld ── world-scene (three.js)
                          │                     └─ set-pieces (Rome), guide rigs (avatar-scene)
-                         ├─ engine.chat()  ── cloud  → /api/chat → Vercel AI Gateway (OIDC)
+                         ├─ engine.chat()  ── cloud  → /api/chat → Google Gemini API (Gemma 4, free)
                          │                 ── desktop → local runtime on 127.0.0.1 (opt-in)
                          │                 ── browser → WebLLM in a worker (opt-in, WebGPU)
                          │                 └─ offline → knowledge.json notes (always available)
                          ├─ Speaker → Kokoro voices in a worker (88 MB, auto-load only on fast desktop links)
                          └─ sheets: Journal / Postcard / Quiz / Settings / Help / Answers
-/api/chat              streams from google/gemma-4-31b-it, falls back to openai/gpt-oss-120b
+/api/chat              streams from gemma-4-26b-a4b-it (GEMINI_API_KEY), retrying while busy; optional
+                       OpenAI-compatible hosts after it (LLM_BASE_URL, AI_GATEWAY_API_KEY)
 /api/auth/*, /app      optional accounts (Postgres when DATABASE_URL is set)
 ```
 
@@ -47,7 +48,7 @@ The lines column is the approximate size today.
 | `lib/intent.ts` | 22 | **New.** Recognises "take me to the museum"-style travel requests, so questions *about* a place still go to the guide. |
 | `lib/guide-assets.ts` | 3 | **New.** Versioned guide model URLs (`?v=20261224`), because `/guides/*` is cached for 7 days. |
 | `lib/engine/*` | — | Engines (cloud, desktop, browser, offline), voice (Kokoro, desktop voice, browser speech) and the knowledge notes. `sentences()` now lives in `voice.ts`. |
-| `app/api/chat/route.ts` | 124 | Hosted model proxy: OIDC or API key, model fallback list, best-effort burst limit, 30 s max duration. |
+| `app/api/chat/route.ts` | 300 | Hosted model proxy. Gemma 4 through the Gemini API's native streaming, with "minimal" thinking and thought parts dropped. Busy (503) answers are retried every 0.6 s for up to 10 s. Optional OpenAI-compatible hosts follow. Also: refusals remembered per provider for 5 minutes, a status check that uses no generation quota, a best-effort burst limit, and a 30 s maximum duration. |
 
 ## What `world-scene.ts` does
 

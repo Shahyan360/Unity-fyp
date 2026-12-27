@@ -12,7 +12,7 @@ It is written for the project owner and for anyone reviewing the work.
 
 | What | Location |
 |---|---|
-| Source changes | Repository `D:\Lumen-Unity-Project`, branch **`odyvia-redesign-20261224`** (from `5554b2a`), committed in six groups and pushed. `main` points to the same commit, `1902fdf`, which is live on odyvia.vercel.app ([09](09-Deployment-Readiness.md)). |
+| Source changes | Repository `D:\Lumen-Unity-Project`, branch **`odyvia-redesign-20261224`** (from `5554b2a`), committed in reviewable groups and pushed. `main` points to the same commit, which is live on odyvia.vercel.app ([09](09-Deployment-Readiness.md)). |
 | These documents | `D:\Lumen-Unity-Project\Docs\Redesign-2026-12-24\` |
 | Evidence: logs, screenshots, renders, measurements, test scripts | `D:\Lumen-Redesign-20261224\` (outside the repository) |
 | Guide build script (Blender) | `D:\Lumen-Redesign-20261224\characters\build_guide2.py` |
@@ -37,9 +37,9 @@ It is written for the project owner and for anyone reviewing the work.
 
 ### Done and verified
 
-- **Live on odyvia.vercel.app** (commit `1902fdf`, 2026-12-26). On the live site, the pages, the five worlds in a browser and the accounts API were checked ([06](06-Test-Plan-and-Results.md#live-site-after-deployment-odyviavercelapp-2026-12-26)).
+- **Live on odyvia.vercel.app** (released 2026-12-26, Live AI made free 2026-12-27). On the live site, the pages, the five worlds in a browser, Live AI in every world and the accounts API were checked ([06](06-Test-Plan-and-Results.md#live-site-after-deployment-odyviavercelapp-2026-12-26)).
 - **No long download before use.** World pages now fetch 1.25–2.35 MB instead of 93–95 MB, because the 88 MB studio voices load only on request or on fast desktop links.
-- **Answers for every visitor.** Live AI is the first choice. When it is unavailable, the guides answer from verified notes (Knowledge mode) and say so. On the live site Live AI is currently refused (see below), so every world starts in Knowledge mode. All 20 suggestion chips get a note in Knowledge mode.
+- **Answers for every visitor, at no cost.** Live AI is Gemma 4 through Google's free Gemini API. Gemma has no paid tier there, so it can't be billed. On the live site it answered 10 of 10 test questions, plus every world in a browser. When Google's free capacity is busy, the guides answer from verified notes (Knowledge mode) and say so. All 20 suggestion chips get a note in Knowledge mode.
 - **World screen redesigned:**
   - Talk and Walk modes, with the guide framed beside a solid conversation panel.
   - Accessible sheets: focus trap, Esc, focus return.
@@ -79,9 +79,8 @@ It is written for the project owner and for anyone reviewing the work.
 ### Not done, and why
 
 - **No fresh Windows build, no Unity acceptance suites, no WebGL build.** All three need the Unity licence: sign in to Unity Hub on this machine to unblock them.
-- **Live AI is refused on the live site.** Vercel AI Gateway answers `customer_verification_required`: the Vercel team needs a payment method, and these models may need purchased credits. That is your decision; the steps are in [09](09-Deployment-Readiness.md#to-turn-live-ai-on). Until then visitors get Knowledge mode.
 - **Not tested:**
-  - An answer from the hosted models, because they refuse.
+  - Live AI under many visitors at once.
   - Microphone and spoken output.
   - Phone share sheets.
   - The account forms in a browser. The accounts API passed on the live site.
@@ -92,9 +91,9 @@ It is written for the project owner and for anyone reviewing the work.
 
 ### Known open issues
 
-Fourteen are listed in [05](05-Issues.md#open); one more (O10, deployment) is closed. The most visible:
+Fifteen are open in [05](05-Issues.md#open); O10 (deployment) and O13 (Live AI refused) are closed. The most visible:
 
-- Live AI refused on the live site (O13); Knowledge mode can only return stored notes (O14).
+- Google's free Gemma capacity is sometimes busy, and those questions get verified notes after up to 10 s (O16). On the free tier, Google may use what visitors send (O17).
 - Labels show through walls.
 - A small collar notch on Aurelius.
 - Slower world start-up than the baseline on software rendering.
