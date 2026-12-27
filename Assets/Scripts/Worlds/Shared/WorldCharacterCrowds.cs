@@ -6,6 +6,7 @@ using UnityEngine.AI;
 public static class WorldCharacterCrowds
 {
     private static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
+    private static readonly string[] RomanNames = { "Titus", "Quintus", "Servius", "Gnaeus", "Felix", "Sextus", "Tiberius", "Flavius", "Appius", "Manius", "Vibius", "Spurius", "Numerius", "Postumus" };
     private static readonly Color[] TunicColors =
     {
         new Color(0.64f, 0.24f, 0.18f), new Color(0.27f, 0.43f, 0.56f),
@@ -101,6 +102,9 @@ public static class WorldCharacterCrowds
         int citizenId=3;
         foreach (Vector3 position in new[]{new Vector3(-6f,0f,-22f),new Vector3(6f,0f,-23f),new Vector3(-20f,0f,3f),new Vector3(20f,0f,2f),new Vector3(-18f,0f,18f)})
             SpawnImportedVisitor(crowd.transform,GroundPosition(null,position),citizenId++,"city street");
+        // A busier city: people on the temple steps, at the arena approach and along the market street.
+        foreach (Vector3 position in new[]{new Vector3(-24f,0f,9.5f),new Vector3(24f,0f,9.5f),new Vector3(-5.5f,0f,-12.5f),new Vector3(5.5f,0f,-12.5f),new Vector3(-10f,0f,-17f),new Vector3(10f,0f,-18f)})
+            SpawnImportedVisitor(crowd.transform,GroundPosition(null,position),citizenId++,position.z>5f?"temple":position.z>-14f?"Colosseum":"market");
     }
 
     private static void SpawnImportedVisitor(Transform parent, Vector3 position, int id, string place)
@@ -142,14 +146,19 @@ public static class WorldCharacterCrowds
 
         ObjectMetadata metadata = visitor.AddComponent<ObjectMetadata>();
         metadata.objectId = "rome_visitor_" + id;
-        metadata.displayName = id%3==0?"Roman guard Lucius":"Roman citizen "+id;
+        // Real Roman first names (praenomina/cognomina); none repeats a guide's name.
+        string personName = RomanNames[id % RomanNames.Length];
+        string role = id % 3 == 0 ? "Roman guard" : place == "market" ? "market shopper" : place == "Colosseum" ? "arena visitor" : "Roman citizen";
+        visitor.name = "RomanCitizen_" + id.ToString("00") + "_" + personName;
+        metadata.displayName = personName;
         metadata.objectName = metadata.displayName;
         metadata.category = "Person";
-        metadata.descriptionSummary = "A fictional clothed Roman resident in this interpretive reconstruction. Ask about daily life, markets and the city; their dialogue is not an ancient eyewitness account.";
+        metadata.descriptionSummary = personName + " is a fictional " + role + " in this interpretive reconstruction of Ancient Rome, near the " + place +
+            ". Ask about daily life, markets and the city; this role-play is not an ancient eyewitness account.";
         metadata.description = metadata.descriptionSummary;
-        metadata.contextualTags = "ancient rome, visitor, researcher, conversation, " + place;
+        metadata.contextualTags = "ancient rome, resident, conversation, " + role + ", " + place;
         metadata.isInteractable = true;
-        metadata.interactionHint = "Press E to talk with this visitor";
+        metadata.interactionHint = "Press E to talk with " + personName;
         metadata.scenario = "ancient_rome";
     }
 

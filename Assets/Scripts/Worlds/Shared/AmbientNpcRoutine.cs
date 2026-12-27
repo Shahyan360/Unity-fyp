@@ -35,7 +35,7 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
     {
         string normalized = (role ?? string.Empty).ToLowerInvariant();
         isCafeGuest = normalized.Contains("guest") || normalized.Contains("citizen");
-        isBarista = normalized.Contains("barista") || normalized.Contains("seller");
+        isBarista = normalized.Contains("barista") || normalized.Contains("seller") || normalized.Contains("vendor") || normalized.Contains("merchant");
         canWander = wander;
         allowSeated = normalized.Contains("cafe guest") && !wander;
         wanderRadius = Mathf.Max(0.6f, radius);
@@ -89,12 +89,16 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
             nextNavMeshRecovery = Time.time + 0.75f;
             TryRegisterOnNavMesh();
         }
+        bool walking = false;
         if (agent != null && agent.enabled && agent.isOnNavMesh)
         {
-            if (agent.velocity.sqrMagnitude > 0.05f) TryPlay(new[] { "walk", "walk forward", "idle" });
+            walking = agent.velocity.sqrMagnitude > 0.05f;
+            if (walking) TryPlay(new[] { "walk", "walk forward", "idle" });
             else if (Time.time >= nextDecision && Time.time >= actionUntil) ChooseActivity();
         }
         else if (Time.time >= nextDecision && Time.time >= actionUntil) ChooseActivity();
+        // Match the walk cycle to the agent's real speed so feet do not slide.
+        if (animator != null) animator.speed = walking ? Mathf.Clamp(agent.velocity.magnitude / 1.35f, 0.65f, 1.35f) : 1f;
 
         AnimateProceduralFallback();
     }

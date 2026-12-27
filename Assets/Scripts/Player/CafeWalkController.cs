@@ -18,10 +18,17 @@ public sealed class CafeWalkController : MonoBehaviour
     public float runSpeed = 5.2f;
     public float lookSensitivity = 0.12f;
 
+    public float acceleration = 14f;
+    public float deceleration = 18f;
+
     private CharacterController character;
     private float pitch;
     private bool viewInitialized;
     private float verticalSpeed;
+    private Vector3 planarVelocity;
+    private Vector3 bobOffset;
+    private float bobPhase;
+    private float bobWeight;
     private Vector3 lastSafeGroundPosition;
     private bool hasSafeGroundPosition;
     private const float GroundRecoveryDepth = 3f;
@@ -105,7 +112,9 @@ public sealed class CafeWalkController : MonoBehaviour
         if (IsTypingIntoUi() || LumenAccessibility.MenuOpen)
         {
             SetCursorLocked(false);
+            planarVelocity = Vector3.zero;
             MoveCharacter(Vector3.zero);
+            UpdateHeadBob();
             return;
         }
         Vector2 moveInput = Vector2.zero;
@@ -156,8 +165,30 @@ public sealed class CafeWalkController : MonoBehaviour
         }
 
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
-        Vector3 horizontal = (transform.right * moveInput.x + transform.forward * moveInput.y) * (sprint ? runSpeed : walkSpeed);
-        MoveCharacter(horizontal);
+        Vector3 desired = (transform.right * moveInput.x + transform.forward * moveInput.y) * (sprint ? runSpeed : walkSpeed);
+        // Ease into and out of motion instead of jumping to full speed or stopping dead.
+        float rate = desired.sqrMagnitude >= planarVelocity.sqrMagnitude ? acceleration : deceleration;
+        planarVelocity = Vector3.MoveTowards(planarVelocity, desired, rate * Time.deltaTime);
+        MoveCharacter(planarVelocity);
+        UpdateHeadBob();
+    }
+
+    /// <summary>A very small step rhythm on the eye position; off with reduced motion.</summary>
+    private void UpdateHeadBob()
+    {
+        if (view == null || view.parent != transform || character == null) return;
+        float speed = new Vector2(character.velocity.x, character.velocity.z).magnitude;
+        bool allowed = !LumenAccessibility.ReducedMotion && speed > 0.4f && CheckGroundedFallback();
+        bobWeight = Mathf.MoveTowards(bobWeight, allowed ? Mathf.Clamp01(speed / walkSpeed) : 0f, Time.deltaTime * 3f);
+        Vector3 offset = Vector3.zero;
+        if (bobWeight > 0f)
+        {
+            bobPhase += speed * Time.deltaTime * 2.1f;
+            offset = new Vector3(Mathf.Cos(bobPhase) * 0.008f, (Mathf.Abs(Mathf.Sin(bobPhase)) - 0.5f) * 0.026f, 0f) * bobWeight;
+        }
+        else bobPhase = 0f;
+        // Apply only the change in our own offset so other camera moves are preserved.
+        if (offset != bobOffset) { view.localPosition += offset - bobOffset; bobOffset = offset; }
     }
 
     private Vector3 FeetPosition => transform.TransformPoint(character.center) -

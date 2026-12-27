@@ -20,6 +20,8 @@ public sealed class AgentAnimator : MonoBehaviour
     private float speakingUntil;
     private float nextViewerLookup;
     private float speed;
+    private float gazeYaw;
+    private float gazePitch;
     private int activeState;
     private bool hasSpeed;
     private bool hasMotionSpeed;
@@ -67,6 +69,7 @@ public sealed class AgentAnimator : MonoBehaviour
                     int hash = Animator.StringToHash(clip.name);
                     if (name.EndsWith("|idle_loop")) states["idle"] = hash;
                     else if (name.EndsWith("|walk_loop")) states["walk"] = hash;
+                    else if (name.EndsWith("|jog_fwd_loop")) states["jog"] = hash;
                     else if (name.EndsWith("|idle_talking_loop")) states["talk"] = hash;
                     else if (name.EndsWith("|interact")) states["point"] = hash;
                 }
@@ -150,9 +153,11 @@ public sealed class AgentAnimator : MonoBehaviour
 
         bool talking = speech != null ? speech.isPlaying : Time.unscaledTime < speakingUntil;
         bool gesturing = Time.unscaledTime < actionUntil && activeAction != "idle" && activeAction != "listen";
-        string desired = speed > 0.16f ? "walk" : talking || gesturing ? "talk" : "idle";
+        string desired = speed > 2.3f && states.ContainsKey("jog") ? "jog" : speed > 0.16f ? "walk" : talking || gesturing ? "talk" : "idle";
         if (speed <= 0.16f && Time.unscaledTime < actionUntil &&
             (activeAction == "point" || activeAction == "show_model" || activeAction == "show_catalog")) desired = "point";
+        // Match the stride to the actual ground speed so feet do not slide.
+        animator.speed = desired == "walk" ? Mathf.Clamp(speed / 1.35f, 0.7f, 1.45f) : desired == "jog" ? Mathf.Clamp(speed / 3.1f, 0.75f, 1.4f) : 1f;
         if (!states.TryGetValue(desired, out int state) && !states.TryGetValue("idle", out state)) return;
         if (state == activeState || !animator.HasState(0, state)) return;
         activeState = state;
@@ -171,6 +176,7 @@ public sealed class AgentAnimator : MonoBehaviour
         float nod = Time.unscaledTime < actionUntil && activeAction == "nod" ? Mathf.Sin(Time.unscaledTime * 7f) * 5f : talking ? Mathf.Sin(Time.unscaledTime * 2.4f) * 1.3f : 0f;
         float yaw = 0f;
         float pitch = 0f;
+        float gazeStep = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 5f);
         if (viewer != null && speed < 0.18f)
         {
             Vector3 direction = transform.InverseTransformDirection(viewer.position - head.position);
@@ -183,9 +189,11 @@ public sealed class AgentAnimator : MonoBehaviour
         }
         // Humanoid Animator writes a fresh base pose each frame; add small head motion without flattening limb animation.
         if(!human||animator==null||!animator.enabled||animator.runtimeAnimatorController==null)head.localRotation=headRest;
+        // Ease the gaze so the head turns naturally instead of snapping at the 6 m edge.
+        gazeYaw=Mathf.Lerp(gazeYaw,yaw,gazeStep);gazePitch=Mathf.Lerp(gazePitch,pitch,gazeStep);
         // Source head bones have different local axes. Apply gaze around the
         // companion's world axes rather than rolling a source-specific bone.
-        head.rotation=Quaternion.AngleAxis(yaw,transform.up)*Quaternion.AngleAxis(pitch+nod,transform.right)*
+        head.rotation=Quaternion.AngleAxis(gazeYaw,transform.up)*Quaternion.AngleAxis(gazePitch+nod,transform.right)*
             Quaternion.AngleAxis(listening?2f:0f,transform.forward)*head.rotation;
     }
 

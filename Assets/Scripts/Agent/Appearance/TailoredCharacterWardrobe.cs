@@ -31,6 +31,8 @@ public sealed class TailoredCharacterWardrobe : MonoBehaviour
         Bounds bounds=body.localBounds;bounds.Expand(.45f);skin.localBounds=bounds;
         fitted.AddComponent<TailoredClothingMesh>();
         skin.updateWhenOffscreen=false;
+        // The guard costume also gets its helmet crest and sword (removed with the costume).
+        if(style=="RomanGuard")RomanGuardDetails.Attach(visual,lifetime);
         return true;
     }
 }

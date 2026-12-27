@@ -12,8 +12,9 @@ public static class CharacterWardrobe
     public static string Label(string style)=>style=="CafeHost"?"Maya":style=="OpeningHero"?"Kai":style=="MuseumMystic"?"Orion":style=="Professor"?"Professor Theo":style=="RomanGuard"?"Lucius":"Aurelius";
     public static string Default(string scene)=>scene=="Cafestore"?"CafeHost":scene=="Museum"?"MuseumMystic":scene=="Classroom"?"Professor":scene=="HistoricalPlace"?"RomanCitizen":"OpeningHero";
 
-    /// <summary>Characters keep their original, fully textured Rocketbox design instead of layered garment overlays.</summary>
-    public static bool UseOriginalLook=true;
+    /// <summary>False keeps each character's tailored costume (Roman tunic, guard armour, Kai's scarf...).
+    /// True shows the plain Rocketbox base clothing, which looked modern inside Ancient Rome.</summary>
+    public static bool UseOriginalLook=false;
 
     public static bool Apply(Transform visual,string style)
     {
