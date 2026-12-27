@@ -111,7 +111,7 @@ def main():
                 raise TimeoutError('Bounded acceptance timeout; partial evidence is preserved.')
             report_path = output / 'harness' / SUITES[args.suite][1]
             try:
-                report = json.loads(report_path.read_text())
+                report = json.loads(report_path.read_text(encoding='utf-8'))
             except (OSError, json.JSONDecodeError):
                 report = {}
             if args.suite == 'live-walk' and not receipt['backendRestarted'] and len(report.get('answers', [])) == 1 and report.get('questions') == 1:
@@ -129,7 +129,7 @@ def main():
                 last_progress = time.monotonic()
             time.sleep(.5)
         receipt['playerExitCode'] = game.returncode
-        receipt['result'] = json.loads((output / 'harness' / SUITES[args.suite][1]).read_text())
+        receipt['result'] = json.loads((output / 'harness' / SUITES[args.suite][1]).read_text(encoding='utf-8'))
     except Exception as error:
         receipt['runnerError'] = type(error).__name__ + ': ' + str(error)
     finally:

@@ -1,0 +1,138 @@
+# Unity polish — 28 December 2026
+
+Branch `unity-finalization-20261227`, on top of `4609235`. Nothing was pushed or deployed, and no live service was changed. This round answers the feedback list from 27 December: guide movement, getting stuck in Rome, the first screen, character heads, practice, voice delay, labels and menus, names, the word "Lumen", colour, jumping, pictures, and the empty café, classroom and museum.
+
+Final build: `D:\Lumen-Unity-Final-20261227\Builds\Round30\EmbodiedAI.exe` (build GUID `00b36389fd0743b0bce35157633c9c25`, 640 MB). Evidence (screenshots, journey JSON, logs) is in `runs\r12-…` to `runs\r30-…` in the repository folder; `runs\` is not committed.
+
+## What changed
+
+### Names and wording
+- Guides now have plain names: Adam (was Kai), Omar (was Orion) and Professor Hassan (was Theo). Maya, Aurelius and Lucius stay. Internal ids (`kai`, `orion`, `theo`) are unchanged, so saved settings still work.
+- "Lumen" no longer appears in anything a visitor sees. The product is "Embodied AI" and the player is `EmbodiedAI.exe`. Code names (`Lumen*` classes, preference keys) are unchanged.
+- The museum banners that read LUMEN now read ART and HISTORY. The engraved "LUMEN" on the café espresso machine is removed (`ModelBranding`).
+
+### Guides: following, walking and getting stuck
+- Guides choose a place beside you only when you have moved more than 0.6 m, face where they walk, and turn to you when you stop. They speed up to keep pace and slow down near you (`AgentCompanionController`).
+- If a guide makes no progress for 1.5 s it tries the other side of you. After 3 s, or when it is more than 22 m away, it reappears beside you. A guide sent somewhere that cannot get there reappears at the destination after 3 s.
+- Walk and jog animations switch with a dead band, so they no longer flicker between the two, and blend over 0.18 s (`AgentAnimator`).
+
+### You: jumping and getting stuck
+- Space jumps (`CafeWalkController`).
+- New `VisitorSafetyNet`: it remembers the last place that has a walking route back to where you arrived. If you hold a direction for 4 s and move less than 0.4 m from a spot with no such route, it returns you there and the guide says so. The railing at the Rome arena viewing area also blocks the gap you could fall into.
+
+### Characters
+- Omar and the Roman guards had a dark, ragged shape on their heads, like a brimmed hat. The cause is the body's afro: part of it is alpha "shells", and part is modelled into the head itself. For the bare-headed costumes (museum guide, Roman guard), the shells are hidden and the head surface above the brow is pulled in to a skull-sized ellipsoid. The painted curls then read as short curly hair (`TailoredCharacterWardrobe`).
+- Arena spectators are varied: two body types, six tunic dyes, and no swords in the stands (`RomanArenaPerformance`, `WorldCharacterCrowds`).
+
+### First screen and lobby
+- New front page: animated colour field, "Step inside. Ask anything." heading, typed greeting from the guide, four destination cards with live previews, hover lift, and a staggered entrance (`LumenFrontPage`, new `FrontPageEffects`). Motion respects the reduced-motion setting.
+- The destination chooser ("Where shall we begin?") has photo cards and high-contrast "Explore →" buttons.
+- Lobby (`HubColourUpgrade`, new): sunset sky dome and sun, warm light, each portal shows a photo of its world in an arch with a glowing rim in the world's colour, a coloured floor rosette, light strips toward the portals, and floating lanterns.
+- The four destination preview images were retaken from this build.
+
+### Menus, labels, chat and map
+- One colour system: indigo glass panels and a brighter accent for each world. Status pills are compact (a layout bug had made each one about 84 px tall).
+- Settings show each option as a tile: a small grey name over the current value, with an accent edge. With the largest text on a small screen a tile falls back to one line. Opening Settings in a world closes the chat panel.
+- The Settings drawer and the Practice panel now have their own canvas above every HUD, so the status pill, the objective card and the chat transcript no longer draw over them. Solid panels are close to opaque: the UI blends in linear colour, and the old alpha of 0.94–0.975 let a bright scene show through at roughly a fifth of its brightness.
+- Chat transcript: names in bold and colour, your lines and the guide's lines told apart, other people's lines in italics.
+- Map: tinted floor plan with a bright edge, a soft glow and a light grid, and a pulsing ring around "you are here". Pins that would overlap are pushed apart.
+- The home hint ("Walk to a portal or pick a destination") is white with a dark edge, readable on the sunset sky.
+- No visible label overflows at 1024×768 with the largest text (the functional suite found 46 before this round).
+- Microphone pill: "Press M to talk · hold V".
+
+### Practice
+- The Practice panel offers three scenarios as cards: Meet someone new, Job interview, Give a short talk. Each has a "Start →" label. The guide plays the other person, and the next prompt waits until the guide has stopped speaking (`LumenActivityPanel`, `SocialCoachingController`).
+- On narrow screens or with large text the panel widens and shows shorter card text (`PracticeLayout`).
+
+### Replies, voices and pictures
+- Replies are shorter and friendlier. "Who are you?" gets the guide's introduction. "How can you help me?" now gets its own practical answer for each world instead of the same introduction word for word. Greetings, small talk and feelings ("I'm tired", "I feel down", "I'm so happy") are answered directly, like a friend, without sending the visitor somewhere. The model is told not to suggest a place or activity unless asked (`personas.py`, `app.py`).
+- The model's reference notes no longer say "Lumen" or the old guide names. A live answer had said "Lumen's museum".
+- The backend loads the language model when it starts, with the same settings as real answers, so the first question does not pay for loading it.
+- The first clause of a reply is synthesised on its own, so speech can start sooner, and audio is cached. A long opening without an early comma is split before a joining word ("by", "because", "with"…), so the first chunk is about 5 to 9 words. The transcript holds the reply for up to 2.2 s so text and voice appear together.
+- Until a reply's first sound the world renders at 15 fps (30 fps for the rest of synthesis and while an answer is written), because Kokoro shares the laptop GPU with the 3D world.
+- The first reply after start-up waits for the natural voice instead of using the Windows voice when the player's first voice check times out.
+- People you meet use a different pool of voices from the guides, chosen by gender (`neural_voice.py`).
+- Pictures (Wikipedia/Commons) setting: Off, When I ask (default), or Always.
+
+### Worlds
+- Café: the street outside is no longer empty. Two rows of coloured shop buildings with lit windows, curtains, sills and glazing bars, shop signs and striped awnings, seven street lamps, a sky dome, planters and trees (`WorldSurroundings`, new).
+- Classroom: teal wainscot, posters, plants. The rolling stand board, which showed a blank bright-green panel, is now a whiteboard with today's lesson on it. The exhibit caption on the blackboard no longer runs past its frame.
+- Museum entrance: the gap between the gate and the portico is closed with a threshold. Facade and garden details were added.
+- Museum arrival hall: seven public-domain paintings from The Met (Vermeer, Rembrandt, van Gogh, Bruegel, Cézanne).
+- Museum wings: each wing has its own wall colour (sage, gallery red, slate blue) with a darker wainscot and brass rail. The natural history wing has a to-scale timeline of the Triassic, Jurassic and Cretaceous, and four specimen cases (ammonites, minerals, shells and corals, fossil teeth). Five more Met paintings hang in the painting gallery and the history wing: Degas, Manet, Cole, Poussin, Homer.
+- All museum paintings now use the full-size Met image scaled to 1600 px, and keep their true proportions.
+
+## Test results
+
+Every build from Round 12 to Round 30 compiled with 0 errors and the same 3 existing warnings.
+
+Acceptance suites, run with `Tools/run_acceptance.py` against the built player (Windows, NVIDIA T500, 1600×900 captures unless stated). "Offline" means no language model; "live" means the local model `lumen-qwen3.5-2b-text` on this PC's Ollama, with Kokoro voices and the Gemini key removed from the environment.
+
+| Run | Build | Result |
+|---|---|---|
+| Functional | Round 30 | 382 checks, 0 failures, 0 overflowing labels (Round 23 had 46 overflows at 1024×768 with the largest text) |
+| Characters, offline | Round 30 | 369 checks, 7 failures, all expected without a model: five "local answer within 8 seconds", "Talk opens chat with the person being viewed", "Typed gaze question identifies Earth through the live backend". 82 views, 0 missing components, 0 invalid materials |
+| Characters, live | Round 30 | 369 checks, 0 failures |
+| Characters, live | Round 27 | 1 failure: the first model answer (Rome) took 17.7 s with the model cold. A museum answer said "Lumen's museum"; both fixed |
+| Backend tests (`pytest`) | source | 187 passed |
+
+Voice delay in the game: seconds from the reply text to the guide's first sound. The player is running; one reply per world, so single samples. Round 29 and Round 30 were run back to back.
+
+| World | Round 28 | Round 29 | Round 30 |
+|---|---|---|---|
+| Hub (first reply; includes waiting for the voice to load) | 2.37 | 3.95 | 3.83 |
+| Ancient Rome | 8.96 | 4.37 | 2.43 |
+| Museum | 4.04 | 4.73 | 3.50 |
+| Café | 0.80 | 0.84 | 0.70 |
+| Classroom | 2.14 | 0.94 | 0.90 |
+
+With the player closed, Kokoro took 0.7 s for a 6-word clause and 2.4 s for a 23-word clause on the GPU. Running Kokoro on the CPU instead was slower in the game (first sound after 1.6 to 8.9 s), so the GPU stays.
+
+Live dialogue against the backend (model warm; first text / full reply):
+- "Who are you?" and "How can you help me?": different, short answers that name the guide, from local rules (under 0.1 s).
+- "Hi, how are you today?", "I'm a bit tired, long day at university.", "I feel a bit down today.": friendly direct replies (under 0.1 s).
+- "What did Romans eat for breakfast?", "Why is the sky blue?", "What would you recommend?" (café): correct, one or two sentences, first text 0.1 to 1.9 s, full reply 1.5 to 3.7 s.
+- Practice (Meet someone new): starts, advances through three answers and finishes with an invitation to try another. Each scripted step returned in under 0.05 s.
+
+## Ratings (own review of the screenshots, not a user study)
+
+Out of 10, from the captures of Rounds 27 to 30. These are my own judgments against what a polished commercial product would show, not measurements.
+
+| Screen | Rating | What keeps it from 10 |
+|---|---|---|
+| Front page | 8.5 | Strong; the "Choose a place" button is quieter than it should be, and card captions sit on busy photos |
+| Lobby (hub) | 8 | Colourful and clear; the HUD hint is pale on the sky, and the companion panel is large |
+| Settings | 8.5 | Opaque, aligned, fits at 1024×768 with the largest text |
+| Practice panel | 8.5 | Clear cards; the guide's reaction to each answer depends on the model |
+| Map | 8.5 | Readable plan and list; the list needs scrolling for 12 places |
+| Chat panel | 8 | Readable over any world now; no visual feedback while the voice is loading |
+| Café (inside and street) | 8 | Street windows good; some shop fronts are plain |
+| Museum entrance and hall | 8.5 | Gap closed, paintings in true proportion |
+| Museum wings | 8 | Colour, timeline, cases; side galleries still sparse in places |
+| Classroom | 7.5 | Whiteboard and posters help; windows are plain white |
+| Ancient Rome streets | 7.5 | Reads as Rome; materials are simple |
+| Arena | 7.5 | Varied crowd; low detail up close |
+
+Nothing is at 10. The largest remaining gaps are art detail in Rome and the classroom, and the voice delay on longer replies.
+
+## Known issues and limits
+
+Seen in testing:
+- The first sound still comes 0.7 to 3.8 s after a complete reply in the game (table above). The GPU is shared with the 3D world; the lower frame rate before the first sound helps but does not remove it. In normal play, sentences are spoken while the reply is still streaming, which this check does not measure.
+- The first reply after start-up waits for the voice to finish loading (about 3.8 s in Round 30) instead of using the Windows voice.
+- The cold first answer took 17.7 s in Round 27. The backend now loads the model at start; this is **untested in a cold state**, because the model stayed loaded on this PC's Ollama between runs.
+- The world behind Settings could not be dimmed: a full-screen veil rendered only inside the drawer, cause not found. Instead the drawer is opaque and opening it closes the chat.
+- The specimen cases have no glass: a transparent URP material rendered opaque.
+- The home hint stays pale on the sky. The white text and dark edge added in Round 25 made no visible difference; cause not found.
+- The Pictures setting is saved between sessions. Test questions that ask for no pictures turn it off, so captures show "off".
+- In the functional suite the front-page tabs are captured 0.3 s after a click, during the entrance animation, so buttons look faded in those captures only.
+- Pale lanterns can pass behind the home hint.
+- The classroom exhibit caption on the blackboard is partly hidden by the 3D model in front of it.
+
+Not tested:
+- Speaking to the guides with a real microphone (the suites type their questions).
+- How the guide's spoken reaction to practice answers sounds in the game; the backend path and the three-step script are tested.
+- "Always" picture mode in the game.
+- Other PCs, GPUs and resolutions besides 1024×768, 1600×900 and 1920×1080.
+- Long sessions and memory growth.
+- Shared materials and caches attached to the scene-resources object can belong to the previous scene during a load; the hair-shell case was fixed, others were not audited.

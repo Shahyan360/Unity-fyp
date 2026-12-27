@@ -22,11 +22,11 @@ do {
     if ($config -and ($config.provider -ne 'local' -or $config.answer_engine -ne 'ollama' -or $config.cloud_answers)) {
         throw 'The running service is not configured for the tested local demonstration. Restart it with Start-Lumen-Backend.cmd.'
     }
-    if ($config -and $speech.engine -eq 'piper' -and $speech.ready) { break }
-    if ($CheckOnly) { throw 'The local model or Piper speech is not ready yet.' }
+    if ($config -and $speech.engine -in @('kokoro','piper') -and $speech.ready) { break }
+    if ($CheckOnly) { throw 'The local model or the local voice (Kokoro or Piper) is not ready yet.' }
     Start-Sleep -Milliseconds 500
 } while ([DateTime]::UtcNow -lt $deadline)
-if (-not $config -or $speech.engine -ne 'piper' -or -not $speech.ready) { throw 'Local startup did not finish. Check the backend logs in Builds\LocalLLM.' }
+if (-not $config -or $speech.engine -notin @('kokoro','piper') -or -not $speech.ready) { throw 'Local startup did not finish. Check the backend logs in Builds\LocalLLM.' }
 $probeBody = @{query='Reply with the single word Ready.';scenario='general_assistant'} | ConvertTo-Json
 $probe = Invoke-RestMethod "$address/chat/stream" -Method Post -ContentType 'application/json' -Body $probeBody -TimeoutSec 35
 $packets = @(([string]$probe -split '\r?\n') | Where-Object {$_ -and $_.Trim()} | ForEach-Object {$_ | ConvertFrom-Json})

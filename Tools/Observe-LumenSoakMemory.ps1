@@ -6,7 +6,7 @@ if(Test-Path -LiteralPath $outputFile){throw 'Preserve existing process-memory e
 if(-not(Test-Path -LiteralPath (Split-Path -Parent $outputFile))){throw 'Create the output directory first.'}
 $raw=Get-Content -LiteralPath $reportFile -Raw|ConvertFrom-Json
 $profileDirectory=Split-Path -Parent $reportFile
-$ownedCandidates=@(Get-CimInstance Win32_Process -Filter "Name='Lumen.exe'"|Where-Object {
+$ownedCandidates=@(Get-CimInstance Win32_Process -Filter "Name='EmbodiedAI.exe'"|Where-Object {
     $_.CommandLine -match 'lumen-soak-dir' -and $_.CommandLine.IndexOf($profileDirectory,[StringComparison]::OrdinalIgnoreCase) -ge 0
 })
 if($ownedCandidates.Count -ne 1){throw 'Require exactly one player running this soak profile.'}

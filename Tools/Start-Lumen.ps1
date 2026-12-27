@@ -6,7 +6,7 @@ $logRoot=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Lumen
 $python=$env:LUMEN_PYTHON
 if(-not $python){$python=Join-Path $releaseRoot 'Runtime\Python\python.exe'}
 if(-not (Test-Path -LiteralPath $python)){$python=Join-Path $backendRoot '.venv\Scripts\python.exe'}
-if(-not $PlayerPath){$PlayerPath=Join-Path $releaseRoot 'Lumen.exe'}
+if(-not $PlayerPath){$PlayerPath=Join-Path $releaseRoot 'EmbodiedAI.exe'}
 if($Port -lt 1024 -or $Port -gt 65535){throw 'Choose a local service port from 1024 to 65535.'}
 $address="http://127.0.0.1:$Port"
 function Read-Health {try{Invoke-RestMethod -Uri "$address/health" -TimeoutSec 4}catch{$null}}
@@ -34,7 +34,7 @@ function Stop-LumenOwnedService($rootProcess) {
 }
 $health=Read-Health
 if($CheckOnly){[pscustomobject]@{ServiceReady=[bool](Is-Lumen $health);PythonAvailable=(Test-Path -LiteralPath $python);PlayerAvailable=(Test-Path -LiteralPath $PlayerPath);ServiceAddress=$address};return}
-if(-not(Test-Path -LiteralPath $PlayerPath)){throw 'Lumen.exe is missing. Run this launcher from the complete release folder.'}
+if(-not(Test-Path -LiteralPath $PlayerPath)){throw 'EmbodiedAI.exe is missing. Run this launcher from the complete release folder.'}
 $ownedService=$null;$playerExit=$null;$oldBackend=$env:LUMEN_BACKEND_URL;$oldPiper=$env:LUMEN_PIPER_HOME
 try {
     if(-not(Is-Lumen $health)) {

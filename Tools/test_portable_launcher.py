@@ -31,7 +31,7 @@ def main():
     args = parser.parse_args()
     package, output = args.package.resolve(), args.output.resolve()
     python, launcher = package / 'Runtime/Python/python.exe', package / 'Tools/Start-Lumen.ps1'
-    if not python.is_file() or not (package / 'Lumen.exe').is_file() or output.exists():
+    if not python.is_file() or not (package / 'EmbodiedAI.exe').is_file() or output.exists():
         parser.error('Require a staged player/runtime and a new output directory.')
     output.mkdir(parents=True)
     outside = output / 'Working Outside Package'

@@ -103,8 +103,8 @@ def main():
     parser.add_argument('--piper', type=Path, help='Optional licensed Piper runtime/voice directory')
     args = parser.parse_args()
     build, dest = args.build.resolve(), args.output.resolve()
-    if not (build / 'Lumen.exe').is_file() or not (build / 'Lumen_Data').is_dir():
-        parser.error('Build must contain Lumen.exe and Lumen_Data; packaging cannot substitute for building.')
+    if not (build / 'EmbodiedAI.exe').is_file() or not (build / 'EmbodiedAI_Data').is_dir():
+        parser.error('Build must contain EmbodiedAI.exe and EmbodiedAI_Data; packaging cannot substitute for building.')
     if dest.exists() or dest == build or dest.is_relative_to(build) or build.is_relative_to(dest):
         parser.error('Choose a new output directory separate from the build.')
     if args.stt_model and not (args.stt_model / 'model.bin').is_file():
