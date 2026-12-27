@@ -101,6 +101,7 @@ public sealed class SpeechOutputController : MonoBehaviour
     private IEnumerator PlayQueue()
     {
         if(!neuralConfigKnown)yield return RefreshSpeechConfig();
+        yield return AwaitLoadingVoice();
         while(queue.Count>0||prefetchRequest!=null)
         {
             QueuedSpeech item;UnityWebRequest request;
@@ -131,6 +132,29 @@ public sealed class SpeechOutputController : MonoBehaviour
             if(!played)yield return SynthesizeAndPlay(item.text,item.voice,item.rate,item.label,request==null);
         }
         queueRoutine=null;
+    }
+    // While the backend reports the natural voice loading (the first seconds of a
+    // session), wait for it rather than reading the reply in the Windows voice.
+    // The reply text is already in the transcript, so only the audio is later.
+    private const float LoadingVoiceWaitSeconds = 12f;
+    private IEnumerator AwaitLoadingVoice()
+    {
+        if(neuralReady||!neuralLoading)yield break;
+        float until=Time.unscaledTime+LoadingVoiceWaitSeconds;
+        PlaybackStage="Waiting for the local neural voice";
+        awaitingVoice=true;
+        while(!neuralReady&&neuralLoading&&Time.unscaledTime<until)
+        {
+            yield return new WaitForSecondsRealtime(1f);
+            yield return RefreshSpeechConfig();
+        }
+        awaitingVoice=false;
+        if(!neuralReady||queue.Count==0)yield break;
+        // Items queued before the voice was ready were not split into clauses.
+        var pending=new System.Collections.Generic.List<QueuedSpeech>(queue);queue.Clear();
+        foreach(var item in pending)
+            foreach(var part in SpeechChunks(item.text))
+                queue.Enqueue(new QueuedSpeech{text=part,voice=item.voice,label=item.label,character=item.character,rate=item.rate,pitch=item.pitch});
     }
     private void Prefetch()
     {
@@ -224,6 +248,13 @@ public sealed class SpeechOutputController : MonoBehaviour
         StopCurrentSpeech();
         activeCharacter = character;
         speaker.pitch = Mathf.Clamp(pitch, 0.9f, 1.1f);
+        if (!neuralReady && neuralLoading)
+        {
+            // The queue waits for the loading natural voice, then splits the reply.
+            queue.Enqueue(new QueuedSpeech{text=text,voice=voiceName,label=speakerLabel,character=character,rate=Mathf.Clamp(rate,-5,5),pitch=Mathf.Clamp(pitch,0.9f,1.1f)});
+            queueRoutine = StartCoroutine(PlayQueue());
+            return;
+        }
         if (neuralReady)
         {
             // Neural voices: clause chunks with prefetch start speaking sooner.
@@ -243,19 +274,20 @@ public sealed class SpeechOutputController : MonoBehaviour
     }
 
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-    [Serializable] private sealed class NeuralVoiceConfig { public bool ready; public string engine; }
+    [Serializable] private sealed class NeuralVoiceConfig { public bool ready, loading; public string engine; }
     [Serializable] private sealed class NeuralVoiceRequest { public string text, speaker, speaker_id, object_name, voice_name; }
     // Readiness is shared across scenes. Previously each new world started with
     // neuralReady=false until its first poll, so a reply spoken right after a
     // scene change used the slow Windows voice instead of the character's Piper voice.
     private static bool neuralReady;
+    private static bool neuralLoading;
     private static bool neuralConfigKnown;
     private static int failedConfigPolls;
     private static string speechEngine="piper";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSharedSpeechState()
     {
-        neuralReady=neuralConfigKnown=false;failedConfigPolls=0;speechEngine="piper";configuredSpeechEngine="";
+        neuralReady=neuralLoading=neuralConfigKnown=false;failedConfigPolls=0;speechEngine="piper";configuredSpeechEngine="";
     }
     private IEnumerator Start()
     {
@@ -278,12 +310,13 @@ public sealed class SpeechOutputController : MonoBehaviour
                 NeuralVoiceConfig config=null;
                 try { config=JsonUtility.FromJson<NeuralVoiceConfig>(request.downloadHandler.text); } catch(Exception) {}
                 neuralReady=config!=null&&config.ready;
+                neuralLoading=config!=null&&!config.ready&&config.loading;
                 if(config!=null)speechEngine=configuredSpeechEngine=config.engine??"piper";
                 neuralConfigKnown=true;failedConfigPolls=0;
             }
             // One slow poll while the backend is busy must not switch replies to the
             // Windows voice. A failed synthesis request below still falls back at once.
-            else if(++failedConfigPolls>=2)neuralReady=false;
+            else if(++failedConfigPolls>=2)neuralReady=neuralLoading=false;
         }
     }
     private IEnumerator SynthesizeAndPlay(string text, string voiceName, int rate, string speakerLabel, bool allowNeural = true)
@@ -427,6 +460,7 @@ public sealed class SpeechOutputController : MonoBehaviour
 
     private void StopCurrentSpeech()
     {
+        awaitingVoice=false;
         if(prefetchRequest!=null)
         {
             var pending=prefetchRequest;prefetchRequest=null;
@@ -457,6 +491,21 @@ public sealed class SpeechOutputController : MonoBehaviour
         CleanupSpeechFile();
     }
 
+    // Kokoro runs on the same small GPU as the 3D world: while a neural voice is being
+    // synthesised the world renders at 30 fps, as it does while a local answer is written.
+    // A first sentence in Rome took 17 s with the world at 60 fps, against 2 s with the player closed.
+    private bool holdingFrameBudget;
+    private bool awaitingVoice;
+    private void HoldFrameBudgetWhileSynthesising()
+    {
+        bool busy;
+        try { busy=awaitingVoice||(synthesisRequest!=null&&!synthesisRequest.isDone)||(prefetchRequest!=null&&!prefetchRequest.isDone); }
+        catch(Exception) { busy=false; }
+        if(busy==holdingFrameBudget)return;
+        holdingFrameBudget=busy;
+        if(busy)LumenInferenceFrameBudget.Begin();else LumenInferenceFrameBudget.End();
+    }
+
     private void CleanupSpeechFile()
     {
         if (synthesisProcess != null)
@@ -475,6 +524,9 @@ public sealed class SpeechOutputController : MonoBehaviour
     private void Update()
     {
         if(IsSpeaking)lastAudioAt=Time.unscaledTime;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        HoldFrameBudgetWhileSynthesising();
+#endif
         if (liveCaption != null && clearAt > 0f && Time.unscaledTime > clearAt)
         {
             liveCaption.text = readyCaption;
@@ -489,6 +541,7 @@ public sealed class SpeechOutputController : MonoBehaviour
         if (speechRoutine != null) StopCoroutine(speechRoutine);
         speechRoutine = null;
         StopCurrentSpeech();
+        if (holdingFrameBudget) { holdingFrameBudget = false; LumenInferenceFrameBudget.End(); }
 #endif
     }
 }

@@ -34,7 +34,7 @@ def test_natural_navigation_and_negation():
 
 def test_neural_voice_has_bounded_inputs_and_reports_readiness():
     client = create_app({"TESTING": True}).test_client()
-    assert client.get("/speech/config").get_json() == {"engine": "piper", "ready": False}
+    assert client.get("/speech/config").get_json() == {"engine": "piper", "ready": False, "loading": False}
     for payload in ({}, {"text": ""}, {"text": "x" * 2001}, {"text": 42}):
         assert client.post("/speech/synthesize", json=payload).status_code == 400
     assert client.post("/speech/synthesize", json={"text": "Hello"}).status_code == 503

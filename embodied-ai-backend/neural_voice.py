@@ -101,7 +101,9 @@ class KokoroEngine:
         return self.engine is not None
 
     def load(self) -> None:
-        if self.engine is not None or not self.available or not self.load_guard.acquire(blocking=False):
+        # A machine measured too slow keeps the faster voice: reloading every
+        # poll would hold the CPU for no benefit.
+        if self.engine is not None or self.too_slow or not self.available or not self.load_guard.acquire(blocking=False):
             return
         try:
             self.worker.submit(self._load).result()
@@ -115,10 +117,20 @@ class KokoroEngine:
             engine.create("Ready.", voice="af_heart", speed=1.0, lang="en-us")
             # Measure this machine: a voice that cannot keep up with playback
             # makes conversations feel slower than a plainer, faster voice.
-            started = time.perf_counter()
-            samples, rate = engine.create("Welcome back. Shall we look at the next exhibit together?", voice="am_michael", lang="en-us")
-            self.rtf = round((time.perf_counter() - started) / max(.1, len(samples) / rate), 3)
-            limit = float(os.getenv("LUMEN_KOKORO_MAX_RTF", "0.8"))
+            # Keep the better of two runs, so one busy moment at start-up (the
+            # local model warming, for example) does not cost the whole session
+            # its natural voice.
+            runs = []
+            for _ in range(2):
+                started = time.perf_counter()
+                samples, rate = engine.create("Welcome back. Shall we look at the next exhibit together?", voice="am_michael", lang="en-us")
+                runs.append((time.perf_counter() - started) / max(.1, len(samples) / rate))
+            self.rtf = round(min(runs), 3)
+            # The player speaks a reply clause by clause and synthesises the next
+            # clause while one plays, so a voice a little slower than real time
+            # still sounds continuous. Measured on the development PC: 0.18-0.24
+            # on its NVIDIA GPU, about 0.39 on its CPU alone.
+            limit = float(os.getenv("LUMEN_KOKORO_MAX_RTF", "1.2"))
             self.too_slow = self.rtf > limit and os.getenv("LUMEN_VOICE_ENGINE", "").lower() != "kokoro"
             if self.too_slow:
                 self.error = f"Kokoro runs at {self.rtf}x real time on {self.device}; using the faster voice."
@@ -252,11 +264,23 @@ def register_neural_voice(app):
             except (OSError, queue.Empty, subprocess.SubprocessError):
                 stop()
 
+    warming = threading.Lock()
+
     def warm_voices():
         # Piper is only the fallback: it loads when Kokoro is missing or fails.
-        kokoro.load()
-        if not kokoro.ready:
-            warm()
+        if not warming.acquire(blocking=False):
+            return
+        try:
+            kokoro.load()
+            if not kokoro.ready:
+                warm()
+        finally:
+            warming.release()
+
+    # Load the voice with the backend, not at the player's first poll, so the
+    # first reply of a session is not read by the Windows fallback voice.
+    if not app.config.get("TESTING") and app.config.get("CONVERSATION_PROVIDER") != "hybrid":
+        threading.Thread(target=warm_voices, daemon=True, name="Neural voice warmup").start()
 
     @app.get("/speech/config")
     def config():
@@ -267,9 +291,10 @@ def register_neural_voice(app):
         # leave the local voice disabled for the remainder of the session.
         if kokoro.ready:
             return jsonify(engine="kokoro", ready=True, voices=KOKORO_VOICES)
-        if not app.config.get("TESTING") and not state["ready"]:
+        if not app.config.get("TESTING") and not state["ready"] and not warming.locked():
             threading.Thread(target=warm_voices, daemon=True).start()
-        return jsonify(engine="piper", ready=state["ready"])
+        # "loading" lets the player wait a few seconds for the natural voice.
+        return jsonify(engine="piper", ready=state["ready"], loading=warming.locked())
 
     @app.get("/speech/voices")
     def voices():

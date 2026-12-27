@@ -72,11 +72,57 @@ def test_kokoro_serves_character_voice_and_reports_engine(tmp_path, monkeypatch)
 
 def test_slow_machine_keeps_the_faster_voice(tmp_path, monkeypatch):
     engine, _ = fast_engine(tmp_path, monkeypatch)
-    ticks = [0.0, 5.0]  # five seconds for one second of audio
+    ticks = [0.0, 5.0, 5.0, 10.0]  # both timing runs: five seconds for one second of audio
     monkeypatch.setattr(neural_voice.time, "perf_counter", lambda: ticks.pop(0) if ticks else 100.0)
     engine.load()
     assert not engine.ready and engine.too_slow and engine.rtf == 5.0
     assert "faster voice" in engine.error
+    calls = len(_.calls)
+    engine.load()  # later config polls must not reload a voice measured too slow
+    assert len(_.calls) == calls and not engine.ready
+
+
+def test_backend_start_loads_the_voice_before_the_first_poll(tmp_path, monkeypatch):
+    engine, _ = fast_engine(tmp_path, monkeypatch)
+    monkeypatch.setattr(neural_voice, "KokoroEngine", lambda home: engine)
+    app = Flask(__name__)
+    app.config["CONVERSATION_PROVIDER"] = "local"
+    neural_voice.register_neural_voice(app)
+    for _ in range(200):
+        if engine.ready:
+            break
+        import time
+        time.sleep(.01)
+    assert engine.ready
+    assert app.test_client().get("/speech/config").get_json()["engine"] == "kokoro"
+
+
+def test_config_reports_loading_while_the_voice_warms(tmp_path, monkeypatch):
+    import threading
+    engine, _ = fast_engine(tmp_path, monkeypatch)
+    release = threading.Event()
+    original = engine._load
+    monkeypatch.setattr(engine, "_load", lambda: (release.wait(5), original()))
+    monkeypatch.setattr(neural_voice, "KokoroEngine", lambda home: engine)
+    app = Flask(__name__)
+    neural_voice.register_neural_voice(app)
+    client = app.test_client()
+    assert client.get("/speech/config").get_json() == {"engine": "piper", "ready": False, "loading": True}
+    release.set()
+    for _ in range(200):
+        if engine.ready:
+            break
+        import time
+        time.sleep(.01)
+    assert client.get("/speech/config").get_json()["engine"] == "kokoro"
+
+
+def test_one_slow_start_up_run_keeps_the_natural_voice(tmp_path, monkeypatch):
+    engine, _ = fast_engine(tmp_path, monkeypatch)
+    ticks = [0.0, 5.0, 5.0, 5.5]  # a busy first run, then half a second for one second of audio
+    monkeypatch.setattr(neural_voice.time, "perf_counter", lambda: ticks.pop(0) if ticks else 100.0)
+    engine.load()
+    assert engine.ready and not engine.too_slow and engine.rtf == 0.5
 
 
 def test_kokoro_inference_always_runs_on_one_resident_thread(tmp_path, monkeypatch):
