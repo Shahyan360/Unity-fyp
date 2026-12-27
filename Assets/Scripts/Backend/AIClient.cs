@@ -72,7 +72,7 @@ public class AIClient : MonoBehaviour
         if(LumenPreferences.GetInt("Lumen.Offline",0)!=0)
         {
             var local=VoiceCommandRouter.Execute(query);
-            string message=local.handled?local.reason:LumenOfflineGuide.Reply(query);
+            string message=local.handled?local.reason:LumenOfflineGuide.Reply(query,objectName,objectDescription);
             onSuccess?.Invoke(new ChatResponse{response=message,action="idle",emotion="friendly",scenario=scenario});yield break;
         }
         var live=GeminiLiveConversation.Instance;
@@ -118,6 +118,10 @@ public class AIClient : MonoBehaviour
             object_category=live!=null&&live.Partner!=null&&live.Partner.GetDisplayName()==objectName?"Person":target!=null&&target.GetDisplayName()==objectName?target.category:"",
             session_id=SessionId,speaker_id=identity!=null&&(describingTarget||string.IsNullOrWhiteSpace(objectName)||objectName==identity.DisplayName)?identity.ConversationId:"",
             interrupted_response=interrupted,world_context=memoryContext+" "+worldContext,coaching_active=FindAnyObjectByType<SocialCoachingController>()?.IsActive??false};interrupted="";
+        // Fewer frames while the shared GPU generates the answer; restored however this turn ends.
+        LumenInferenceFrameBudget.Begin();
+        try
+        {
         using(var request=new UnityWebRequest(BackendUrl+"/chat/stream","POST"))
         {
             var lines=new Lines();request.downloadHandler=lines;
@@ -155,5 +159,7 @@ public class AIClient : MonoBehaviour
             }
             else onError?.Invoke(error??("Local conversation unavailable. Check the backend on "+BackendUrl+". "+request.error));
         }
+        }
+        finally{LumenInferenceFrameBudget.End();}
     }
 }

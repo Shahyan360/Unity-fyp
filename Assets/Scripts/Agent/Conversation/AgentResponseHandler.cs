@@ -73,7 +73,8 @@ public class AgentResponseHandler : MonoBehaviour
             if (speakerRoutine != null)
             {
                 if (response.scenario == "cafe" && responseSpeaker.category == "Person" &&
-                    (responseSpeaker.displayName.IndexOf("Barista", System.StringComparison.OrdinalIgnoreCase) >= 0 || response.response.IndexOf("order", System.StringComparison.OrdinalIgnoreCase) >= 0))
+                    (responseSpeaker.name == "Cafe_Chef" || (responseSpeaker.descriptionSummary ?? "").IndexOf("barista", System.StringComparison.OrdinalIgnoreCase) >= 0
+                     || response.response.IndexOf("order", System.StringComparison.OrdinalIgnoreCase) >= 0))
                     speakerRoutine.ReactToOrder();
                 else speakerRoutine.ReactToConversation();
             }

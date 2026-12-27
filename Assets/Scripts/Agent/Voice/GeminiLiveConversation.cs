@@ -105,10 +105,10 @@ public sealed class GeminiLiveConversation:MonoBehaviour
                     {
                         ConversationConfig config=null;try{config=JsonUtility.FromJson<ConversationConfig>(policy.downloadHandler.text);}catch(Exception){}
                         VoiceOnly = config?.provider == "hybrid";
-#if !UNITY_WEBGL || UNITY_EDITOR
-                        cloudRequested=config!=null&&config.provider=="gemini";
-#endif
-                        localConnected=config!=null&&(config.provider=="local"||VoiceOnly);
+                        // Answers always come from the local model (the project's design): a backend
+                        // started in cloud-answer mode ("gemini") is used for its local /chat answers only.
+                        cloudRequested=false;
+                        localConnected=config!=null&&(config.provider=="local"||config.provider=="gemini"||VoiceOnly);
                     }
                 }
                 if(!cloudRequested){if(Selected)Disconnect();Selected=false;State=localConnected?(VoiceOnly?"Local answers / Gemini speech":"Local assistant connected"):"Assistant unavailable";}

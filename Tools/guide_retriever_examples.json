@@ -335,7 +335,7 @@
       "museum",
       "general_assistant"
     ],
-    "reference": "The Antikythera Mechanism is an ancient Greek geared astronomical calculator. It predicted positions of the Sun and Moon and the timing of eclipses. Researchers reconstruct missing parts from surviving gears and inscriptions.",
+    "reference": "The Antikythera Mechanism is an ancient Greek geared astronomical calculator. It predicted positions of the Sun and Moon and the timing of eclipses. Only broken fragments of the device survive today.",
     "train": [
       "What did the Antikythera Mechanism do?",
       "What was the Antikythera device used for?",
