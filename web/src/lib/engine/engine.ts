@@ -268,7 +268,13 @@ async function browserChat(request: ChatRequest): Promise<ChatResult> {
   let firstToken: number | null = null;
   const splitter = new SentenceSplitter(request.onSentence);
   const messages = [
-    { role: "system" as const, content: systemPrompt(request.world, request.guide, request.query, { visitorName: request.visitorName, focus: request.focus }) },
+    {
+      role: "system" as const,
+      content: systemPrompt(request.world, request.guide, request.query, {
+        visitorName: request.visitorName, focus: request.focus,
+        previous: [...request.history].reverse().find((t) => t.role === "user")?.content,
+      }),
+    },
     ...request.history.slice(-6),
     { role: "user" as const, content: request.query },
   ];

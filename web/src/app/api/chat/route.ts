@@ -217,7 +217,8 @@ export async function POST(request: Request) {
     .slice(-8)
     .map((t) => ({ role: t.role, content: t.content.slice(0, 800) }));
   const turns = [...history, { role: "user", content: query }];
-  const system = systemPrompt(world.id as WorldId, guide, query, { visitorName: body.visitorName?.slice(0, 40), focus: body.focus?.slice(0, 120) });
+  const previous = [...history].reverse().find((t) => t.role === "user")?.content;
+  const system = systemPrompt(world.id as WorldId, guide, query, { visitorName: body.visitorName?.slice(0, 40), focus: body.focus?.slice(0, 120), previous });
 
   // Try each model until one starts streaming. The free Gemma model is often briefly overloaded:
   // it answers 503 within half a second, and a retry a moment later usually gets through (9 of 10

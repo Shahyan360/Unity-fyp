@@ -29,7 +29,7 @@ function terms(text: string, expand = false): Set<string> {
   return new Set([...words].map(stem));
 }
 
-function ranked(world: WorldId, query: string) {
+function ranked(world: WorldId, query: string, minScore = 2) {
   const chunks = world === "general_assistant" ? Object.values(KNOWLEDGE).flat() : KNOWLEDGE[world] ?? [];
   if (!chunks.length) return [];
   const wanted = terms(query, true);
@@ -45,12 +45,22 @@ function ranked(world: WorldId, query: string) {
       }
       return { chunk, index, score, at: firstMention(chunk, matched) };
     })
-    .filter((r) => r.score >= 2)
+    .filter((r) => r.score >= minScore)
     .sort((a, b) => b.score - a.score || a.index - b.index);
 }
 
-export function retrieve(world: WorldId, query: string, limit = 3): string[] {
-  return ranked(world, query).slice(0, limit).map((r) => r.chunk);
+export function retrieve(world: WorldId, query: string, limit = 3, minScore = 2): string[] {
+  return ranked(world, query, minScore).slice(0, limit).map((r) => r.chunk);
+}
+
+/**
+ * Notes for a model's instructions. A question about one well-covered subject ("Who paid for the
+ * Colosseum?") shares only one strong word with its note, so when nothing scores 2 the two best
+ * notes scoring 1 are used. The model is told to rely on notes only when they cover the question.
+ */
+function notesFor(world: WorldId, query: string, limit = 3): string[] {
+  const strict = retrieve(world, query, limit);
+  return strict.length ? strict : retrieve(world, query, Math.min(limit, 2), 1);
 }
 
 /**
@@ -80,10 +90,17 @@ export interface Turn {
   content: string;
 }
 
-export function systemPrompt(world: WorldId, guideId: GuideId, query: string, options: { visitorName?: string; focus?: string } = {}) {
+export function systemPrompt(world: WorldId, guideId: GuideId, query: string, options: { visitorName?: string; focus?: string; previous?: string } = {}) {
   const w = worldById(world)!;
   const g = GUIDES[guideId];
-  const references = retrieve(world, `${query} ${options.focus ?? ""}`);
+  // A follow-up such as "Who found it?" names nothing itself: notes found with the previous
+  // question come first. Otherwise the previous question is used only when nothing matched.
+  const asked = `${query} ${options.focus ?? ""}`;
+  const strict = retrieve(world, asked);
+  const followUp = Boolean(options.previous) && /\b(it|its|they|them|their|that|this|these|those|there|he|she|him|her|his)\b/i.test(query);
+  const withPrevious = options.previous && (followUp || !strict.length) ? notesFor(world, `${query} ${options.previous}`, 2) : [];
+  const own = strict.length || withPrevious.length ? strict : notesFor(world, asked);
+  const references = [...new Set([...withPrevious, ...own])].slice(0, 3);
   return [
     `You are ${g.name}, a fictional ${g.role} in Lumen, an educational 3D world. ${g.direction} Speaking style: ${g.manner}.`,
     `World: ${w.title}. ${w.facts}`,
