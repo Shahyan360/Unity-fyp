@@ -37,6 +37,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--suite', choices=SUITES, required=True)
     parser.add_argument('--port', type=int, default=5078)
+    parser.add_argument('--live', action='store_true',
+                        help='Keep the local assistant on for suites that normally run offline (characters, functional, soak).')
+    parser.add_argument('--model', help='Ollama model for the owned backend (sets OLLAMA_MODEL).')
     args = parser.parse_args()
     player, output = args.player.resolve(), args.output.resolve()
     if not player.is_file() or output.exists() or not 1024 <= args.port <= 65535:
@@ -49,7 +52,7 @@ def main():
     output.mkdir(parents=True)
     profile = output / 'harness'
     profile.mkdir()
-    offline = args.suite in ('functional', 'soak', 'characters')
+    offline = args.suite in ('functional', 'soak', 'characters') and not args.live
     (profile / 'isolated-preferences.json').write_text(json.dumps({'entries': [
         {'key': 'Lumen.VoiceEnabled', 'value': '0'}, {'key': 'Lumen.VoiceChoiceSeen', 'value': '1'},
         {'key': 'Lumen.Offline', 'value': '1' if offline else '0'},
@@ -57,8 +60,10 @@ def main():
     env = os.environ.copy()
     env.update(FLASK_PORT=str(args.port), LUMEN_BACKEND_URL=f'http://127.0.0.1:{args.port}',
                LUMEN_IMAGE_CACHE=str(output / 'image-cache'))
+    if args.model:
+        env['OLLAMA_MODEL'] = args.model
     backend, game, server_log = None, None, None
-    receipt = {'suite': args.suite, 'player': str(player), 'startedUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+    receipt = {'suite': args.suite, 'live': not offline, 'model': args.model or env.get('OLLAMA_MODEL'), 'player': str(player), 'startedUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                'playerSha256': hashlib.sha256(player.read_bytes()).hexdigest(),
                'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=PROJECT, text=True).strip(),
                'sourceDiffSha256': hashlib.sha256(subprocess.check_output(['git', 'diff', 'HEAD', '--binary'], cwd=PROJECT)).hexdigest(),

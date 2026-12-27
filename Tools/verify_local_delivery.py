@@ -88,10 +88,12 @@ def main():
         started=time.perf_counter()
         r=s.post('http://127.0.0.1:5000/speech/synthesize',json={'text':'Welcome to Lumen. Ask a question and let us explore together.','speaker':label},timeout=20)
         r.raise_for_status()
-        assert r.headers.get('X-Lumen-Speech-Engine')=='piper'
+        # Either local engine: Kokoro (natural, preferred) or Piper (fallback on slower PCs).
+        engine=r.headers.get('X-Lumen-Speech-Engine')
+        assert engine in ('kokoro','piper'),engine
         (OUT/f'voice-{label}.wav').write_bytes(r.content)
         with wave.open(io.BytesIO(r.content),'rb') as wav:
-            voices.append(dict(character=person['name'],voice=label,ms=round(1000*(time.perf_counter()-started)),rate=wav.getframerate(),duration=round(wav.getnframes()/wav.getframerate(),2)))
+            voices.append(dict(character=person['name'],voice=label,engine=engine,kokoro_voice=r.headers.get('X-Lumen-Voice',''),ms=round(1000*(time.perf_counter()-started)),rate=wav.getframerate(),duration=round(wav.getnframes()/wav.getframerate(),2)))
     (OUT/'local-voices.json').write_text(json.dumps(voices,indent=2))
     for file in (ROOT/'Assets/StreamingAssets/Verification').glob('*.wav'):
         t=time.perf_counter();r=s.post('http://127.0.0.1:5000/transcribe',data=file.read_bytes(),headers={'Content-Type':'audio/wav'},timeout=40)

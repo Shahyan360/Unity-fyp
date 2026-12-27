@@ -85,7 +85,7 @@ def copy_backend(destination):
     """Stage the service and its grounding data without local caches or secrets."""
     backend = destination / 'embodied-ai-backend'
     backend.mkdir()
-    for name in ('app.py', 'coaching_state.py', 'gemini_live.py', 'live_images.py',
+    for name in ('accounts.py', 'app.py', 'coaching_state.py', 'gemini_live.py', 'live_images.py',
                  'neural_voice.py', 'gemini_speech.py', 'personas.py', 'run_local.py', 'speech_service.py'):
         shutil.copy2(PROJECT / 'embodied-ai-backend' / name, backend / name)
     (backend / 'data').mkdir()
