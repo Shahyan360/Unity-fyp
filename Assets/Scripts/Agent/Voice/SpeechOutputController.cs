@@ -61,6 +61,7 @@ public sealed class SpeechOutputController : MonoBehaviour
     }
     /// <summary>Splits long replies at sentence and clause boundaries so the first words
     /// are voiced after a short synthesis while the rest is prepared during playback.</summary>
+    private static readonly string[] OpeningBreakWords={"and","but","so","because","by","with","which","that","while","when","where","to","from","into","for","as","if","or","after","before","since","until","through"};
     public static System.Collections.Generic.List<string> SpeechChunks(string text,int minimumWords=6,int splitAboveWords=12)
     {
         var chunks=new System.Collections.Generic.List<string>();
@@ -91,6 +92,25 @@ public sealed class SpeechOutputController : MonoBehaviour
                 merged[merged.Count-1]+=" "+chunk;
             else merged.Add(chunk);
         }
+        // A short opening clause (3-7 words) is voiced first: it synthesises in a
+        // fraction of the time, so the guide starts speaking almost with the text.
+        if(merged.Count>0)
+        {
+            var first=System.Text.RegularExpressions.Regex.Match(merged[0],@"^((?:\S+\s+){2,6}?\S+[,;:\u2014])\s+(.+)$");
+            if(first.Success&&first.Groups[2].Value.Split(' ').Length>=3){merged[0]=first.Groups[1].Value;merged.Insert(1,first.Groups[2].Value);}
+            // Still long (no early comma): break before a joining word. A 23-word opener took
+            // 2.4 s to synthesise on the development PC and much longer beside the 3D world.
+            var words=merged[0].Split(' ');
+            if(words.Length>10)
+                for(int i=4;i<=9;i++)
+                {
+                    string word=words[i].Trim().ToLowerInvariant();
+                    if(System.Array.IndexOf(OpeningBreakWords,word)<0||words.Length-i<3)continue;
+                    merged.Insert(1,string.Join(" ",words,i,words.Length-i));
+                    merged[0]=string.Join(" ",words,0,i);
+                    break;
+                }
+        }
         return merged;
     }
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
@@ -100,7 +120,7 @@ public sealed class SpeechOutputController : MonoBehaviour
     private QueuedSpeech prefetchItem;
     private IEnumerator PlayQueue()
     {
-        if(!neuralConfigKnown)yield return RefreshSpeechConfig();
+        for(int attempt=0;attempt<2&&!neuralConfigKnown;attempt++)yield return RefreshSpeechConfig();
         yield return AwaitLoadingVoice();
         while(queue.Count>0||prefetchRequest!=null)
         {
@@ -223,7 +243,7 @@ public sealed class SpeechOutputController : MonoBehaviour
 
     public void SpeakAs(string text, string voiceName)
     {
-        SpeakAs(text, voiceName, "Lumen");
+        SpeakAs(text, voiceName, "Guide");
     }
 
     public void SpeakAs(string text, string voiceName, string speakerLabel)
@@ -237,7 +257,7 @@ public sealed class SpeechOutputController : MonoBehaviour
         CancelSpeech();RecentSpokenText=text;
         if (liveCaption != null)
         {
-            string label = string.IsNullOrWhiteSpace(speakerLabel) ? "Lumen" : speakerLabel.Trim();
+            string label = string.IsNullOrWhiteSpace(speakerLabel) ? "Guide" : speakerLabel.Trim();
             // Full accessible captions are retained in the chat transcript.
             liveCaption.text = label.ToUpperInvariant() + "  /  SPEAKING";
             clearAt = Time.unscaledTime + Mathf.Max(captionSeconds, text.Length * 0.045f);
@@ -248,7 +268,9 @@ public sealed class SpeechOutputController : MonoBehaviour
         StopCurrentSpeech();
         activeCharacter = character;
         speaker.pitch = Mathf.Clamp(pitch, 0.9f, 1.1f);
-        if (!neuralReady && neuralLoading)
+        // Also while the voice state is unknown: the first poll can time out while the
+        // backend is busy loading the voice, and the reply was then read by Windows.
+        if (!neuralReady && (neuralLoading || !neuralConfigKnown))
         {
             // The queue waits for the loading natural voice, then splits the reply.
             queue.Enqueue(new QueuedSpeech{text=text,voice=voiceName,label=speakerLabel,character=character,rate=Mathf.Clamp(rate,-5,5),pitch=Mathf.Clamp(pitch,0.9f,1.1f)});
@@ -303,7 +325,8 @@ public sealed class SpeechOutputController : MonoBehaviour
         if(client==null)client=FindAnyObjectByType<AIClient>();
         using(var request=UnityWebRequest.Get((client!=null?client.BackendUrl:"http://127.0.0.1:5000")+"/speech/config"))
         {
-            request.timeout=2;
+            // Longer until the first answer: the backend is slow to reply while it loads the voice.
+            request.timeout=neuralConfigKnown?2:5;
             yield return request.SendWebRequest();
             if(request.result==UnityWebRequest.Result.Success)
             {
@@ -501,9 +524,16 @@ public sealed class SpeechOutputController : MonoBehaviour
         bool busy;
         try { busy=awaitingVoice||(synthesisRequest!=null&&!synthesisRequest.isDone)||(prefetchRequest!=null&&!prefetchRequest.isDone); }
         catch(Exception) { busy=false; }
-        if(busy==holdingFrameBudget)return;
-        holdingFrameBudget=busy;
-        if(busy)LumenInferenceFrameBudget.Begin();else LumenInferenceFrameBudget.End();
+        if(busy!=holdingFrameBudget)
+        {
+            holdingFrameBudget=busy;
+            if(busy)LumenInferenceFrameBudget.Begin();else LumenInferenceFrameBudget.End();
+        }
+        // Lower still until the reply's first sound (not while the voice itself is loading).
+        bool firstSound;
+        try { firstSound=busy&&synthesisRequest!=null&&!synthesisRequest.isDone&&(speaker==null||!speaker.isPlaying); }
+        catch(Exception) { firstSound=false; }
+        LumenInferenceFrameBudget.SetWaitingForFirstSound(firstSound);
     }
 
     private void CleanupSpeechFile()
@@ -541,6 +571,7 @@ public sealed class SpeechOutputController : MonoBehaviour
         if (speechRoutine != null) StopCoroutine(speechRoutine);
         speechRoutine = null;
         StopCurrentSpeech();
+        LumenInferenceFrameBudget.SetWaitingForFirstSound(false);
         if (holdingFrameBudget) { holdingFrameBudget = false; LumenInferenceFrameBudget.End(); }
 #endif
     }

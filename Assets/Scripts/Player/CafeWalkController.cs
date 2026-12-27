@@ -20,6 +20,10 @@ public sealed class CafeWalkController : MonoBehaviour
 
     public float acceleration = 14f;
     public float deceleration = 18f;
+    /// <summary>Space jumps about 0.9 m: enough for kerbs and low steps, not for walls.</summary>
+    public float jumpHeight = 0.9f;
+    /// <summary>Steering while airborne, as a fraction of ground acceleration.</summary>
+    public float airControl = 0.35f;
 
     private CharacterController character;
     private float pitch;
@@ -32,10 +36,17 @@ public sealed class CafeWalkController : MonoBehaviour
     private Vector3 lastSafeGroundPosition;
     private bool hasSafeGroundPosition;
     private const float GroundRecoveryDepth = 3f;
+    private float jumpBufferedUntil;
+    private float lastGroundedAt;
+    private float landingDip;
+    public bool IsAirborne { get; private set; }
+    /// <summary>The movement the visitor is asking for this frame (WASD / stick), for the stuck safety net.</summary>
+    public Vector2 MoveIntent { get; private set; }
 
     private void Awake()
     {
         character = GetComponent<CharacterController>();
+        if (GetComponent<VisitorSafetyNet>() == null) gameObject.AddComponent<VisitorSafetyNet>();
     }
 
     private void Start()
@@ -113,6 +124,7 @@ public sealed class CafeWalkController : MonoBehaviour
         {
             SetCursorLocked(false);
             planarVelocity = Vector3.zero;
+            MoveIntent = Vector2.zero;
             MoveCharacter(Vector3.zero);
             UpdateHeadBob();
             return;
@@ -120,6 +132,7 @@ public sealed class CafeWalkController : MonoBehaviour
         Vector2 moveInput = Vector2.zero;
         Vector2 lookInput = Vector2.zero;
         bool sprint = false;
+        bool jump = false;
         bool unlock = false;
         bool relock = false;
 
@@ -130,11 +143,20 @@ public sealed class CafeWalkController : MonoBehaviour
             moveInput=LumenAccessibility.ReadMovement(keyboard);
             lookInput=new Vector2((keyboard.numpad6Key.isPressed?1:0)-(keyboard.numpad4Key.isPressed?1:0),(keyboard.numpad8Key.isPressed?1:0)-(keyboard.numpad2Key.isPressed?1:0))*Time.unscaledDeltaTime*450;
             sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            // A UI button with keyboard focus also reacts to Space; never jump from it.
+            jump = keyboard.spaceKey.wasPressedThisFrame && !IsUiButtonSelected();
             unlock = keyboard.escapeKey.wasPressedThisFrame;
         }
         Mouse mouse = Mouse.current;
         if (mouse != null)
         {
+            // A button clicked with the mouse stays selected in uGUI, and Space would press it
+            // again. Keyboard focus (Tab) is unaffected because it never comes from a click.
+            if (mouse.leftButton.wasReleasedThisFrame && EventSystem.current != null)
+            {
+                GameObject clicked = EventSystem.current.currentSelectedGameObject;
+                if (clicked != null && clicked.GetComponent<Button>() != null) EventSystem.current.SetSelectedGameObject(null);
+            }
             if (Cursor.lockState == CursorLockMode.Locked) lookInput += mouse.delta.ReadValue();
             // Recover from the Editor or a scene leaving the cursor captured:
             // a left click is always the user's route back to the on-screen UI.
@@ -146,6 +168,7 @@ public sealed class CafeWalkController : MonoBehaviour
 #else
         moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         sprint = Input.GetKey(KeyCode.LeftShift);
+        jump = Input.GetKeyDown(KeyCode.Space) && !IsUiButtonSelected();
         unlock = Input.GetKeyDown(KeyCode.Escape);
         relock = Input.GetMouseButtonDown(1) && !IsPointerOverUI(-1);
         lookInput = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f;
@@ -165,10 +188,14 @@ public sealed class CafeWalkController : MonoBehaviour
         }
 
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
+        MoveIntent = moveInput;
         Vector3 desired = (transform.right * moveInput.x + transform.forward * moveInput.y) * (sprint ? runSpeed : walkSpeed);
         // Ease into and out of motion instead of jumping to full speed or stopping dead.
         float rate = desired.sqrMagnitude >= planarVelocity.sqrMagnitude ? acceleration : deceleration;
+        if (IsAirborne) rate *= airControl;
         planarVelocity = Vector3.MoveTowards(planarVelocity, desired, rate * Time.deltaTime);
+        // A press slightly before landing still counts, which makes jumping feel responsive.
+        if (jump) jumpBufferedUntil = Time.time + 0.15f;
         MoveCharacter(planarVelocity);
         UpdateHeadBob();
     }
@@ -181,10 +208,12 @@ public sealed class CafeWalkController : MonoBehaviour
         bool allowed = !LumenAccessibility.ReducedMotion && speed > 0.4f && CheckGroundedFallback();
         bobWeight = Mathf.MoveTowards(bobWeight, allowed ? Mathf.Clamp01(speed / walkSpeed) : 0f, Time.deltaTime * 3f);
         Vector3 offset = Vector3.zero;
+        landingDip = Mathf.MoveTowards(landingDip, 0f, Time.deltaTime * 0.5f);
+        if (landingDip > 0f) offset.y -= Mathf.Sin(Mathf.Clamp01(landingDip / 0.09f) * Mathf.PI * .5f) * landingDip;
         if (bobWeight > 0f)
         {
             bobPhase += speed * Time.deltaTime * 2.1f;
-            offset = new Vector3(Mathf.Cos(bobPhase) * 0.008f, (Mathf.Abs(Mathf.Sin(bobPhase)) - 0.5f) * 0.026f, 0f) * bobWeight;
+            offset += new Vector3(Mathf.Cos(bobPhase) * 0.008f, (Mathf.Abs(Mathf.Sin(bobPhase)) - 0.5f) * 0.026f, 0f) * bobWeight;
         }
         else bobPhase = 0f;
         // Apply only the change in our own offset so other camera moves are preserved.
@@ -198,7 +227,24 @@ public sealed class CafeWalkController : MonoBehaviour
     {
         if (character == null || !character.enabled) return;
         bool grounded = character.isGrounded || (verticalSpeed <= 0f && CheckGroundedFallback());
+        if (grounded)
+        {
+            // Landing: a short dip of the eye height sells the weight of the body.
+            if (IsAirborne && verticalSpeed < -3f && !LumenAccessibility.ReducedMotion)
+                landingDip = Mathf.Clamp(-verticalSpeed * 0.012f, 0.02f, 0.09f);
+            IsAirborne = false;
+            lastGroundedAt = Time.time;
+        }
         if (grounded && verticalSpeed < 0f) verticalSpeed = -0.5f;
+        // Coyote time: a jump just after walking off an edge still works.
+        if (jumpBufferedUntil > Time.time && Time.time - lastGroundedAt < 0.12f && verticalSpeed <= 0.5f)
+        {
+            verticalSpeed = Mathf.Sqrt(2f * 9.81f * jumpHeight);
+            jumpBufferedUntil = 0f;
+            IsAirborne = true;
+            grounded = false;
+        }
+        if (!grounded && verticalSpeed < -1f) IsAirborne = true;
         verticalSpeed = Mathf.Max(-30f, verticalSpeed - 9.81f * Time.deltaTime);
         character.Move((horizontal + Vector3.up * verticalSpeed) * Time.deltaTime);
 
@@ -271,6 +317,13 @@ public sealed class CafeWalkController : MonoBehaviour
         }
 #endif
         return false;
+    }
+
+    private static bool IsUiButtonSelected()
+    {
+        EventSystem events = EventSystem.current;
+        GameObject selected = events != null ? events.currentSelectedGameObject : null;
+        return selected != null && selected.activeInHierarchy && selected.GetComponent<Selectable>() != null;
     }
 
     private static bool IsTypingIntoUi()

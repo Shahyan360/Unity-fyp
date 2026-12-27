@@ -7,7 +7,7 @@ public static class VoiceCommandRouter
 {
     public static bool IsReturnHomeRequest(string utterance)
     {
-        return Regex.IsMatch((utterance ?? "").Trim(), @"^(?:(?:hey )?(?:kai|orion|theo|maya|aurelius|lucius|guide)[, ]+)?(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:(?:take|bring|send) me(?: back)? to |go(?: back)? to |return to |open |back to )(?:the )?(?:lobby|home(?: screen)?|main (?:screen|menu)|hub|atrium)(?: please)?[.!?]*$|^(?:go|take me|bring me) home[.!?]*$", RegexOptions.IgnoreCase);
+        return Regex.IsMatch((utterance ?? "").Trim(), @"^(?:(?:hey )?(?:adam|omar|professor hassan|hassan|kai|orion|theo|maya|aurelius|lucius|guide)[, ]+)?(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:(?:take|bring|send) me(?: back)? to |go(?: back)? to |return to |open |back to )(?:the )?(?:lobby|home(?: screen)?|main (?:screen|menu)|hub|atrium)(?: please)?[.!?]*$|^(?:go|take me|bring me) home[.!?]*$", RegexOptions.IgnoreCase);
     }
 
     public static WorldActionExecution LastExecution {get;private set;}
@@ -23,7 +23,7 @@ public static class VoiceCommandRouter
         if (IsReturnHomeRequest(utterance))
             return LastExecution = ScenarioTransitionService.RequestTravel("home");
         string text=(utterance??"").ToLowerInvariant().Trim(' ','.','!','?');
-        text=Regex.Replace(text,@"^(?:(?:hey )?(?:kai|orion|theo|professor theo|maya|lucius|aurelius|guide)[, ]+)?(?:please )?","");
+        text=Regex.Replace(text,@"^(?:(?:hey )?(?:adam|omar|professor hassan|hassan|kai|orion|theo|professor theo|maya|lucius|aurelius|guide)[, ]+)?(?:please )?","");
         if(Regex.IsMatch(text,@"\b(?:don't|do not|never|explain|what happens|if someone)\b"))return result;
         var identity=UnityEngine.Object.FindAnyObjectByType<ScenarioCharacterIdentity>();
         var guide=identity!=null?identity.GetComponent<AgentCompanionController>():null;

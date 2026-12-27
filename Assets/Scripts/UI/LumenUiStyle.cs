@@ -15,8 +15,9 @@ public static class LumenUiStyle
     public static readonly Color Ink = new Color(.027f, .035f, .047f, 1f);
     // The project renders in linear colour space, where UI blends in linear light: a dark panel at
     // 80% alpha over a bright sky reads as mid-grey. These alphas are chosen to read as dark glass.
-    public static readonly Color Glass = new Color(.035f, .047f, .063f, .92f);
-    public static readonly Color GlassSolid = new Color(.035f, .047f, .063f, .975f);
+    public static readonly Color Glass = new Color(.050f, .045f, .095f, .92f);
+    // UI blends in linear colour: .975 still let a bright scene glow through, so solid panels are nearly opaque.
+    public static readonly Color GlassSolid = new Color(.050f, .045f, .095f, .995f);
     public static readonly Color Raised = new Color(1f, 1f, 1f, .05f);
     public static readonly Color Paper = new Color(.93f, .91f, .87f, 1f);
     public static readonly Color Mute = new Color(.62f, .66f, .70f, 1f);
@@ -25,7 +26,7 @@ public static class LumenUiStyle
     public static readonly Color Alert = new Color(.96f, .58f, .45f, 1f);
     public static readonly Color DarkText = new Color(.06f, .05f, .04f, 1f);
     /// <summary>Dark translucent chip that stays readable over a bright 3D sky.</summary>
-    public static readonly Color Chip = new Color(.06f, .075f, .095f, .9f);
+    public static readonly Color Chip = new Color(.075f, .065f, .135f, .88f);
     /// <summary>Distance, in reference-canvas units, between HUD groups and the screen edge.</summary>
     public const float Margin = 16f;
 
@@ -40,11 +41,11 @@ public static class LumenUiStyle
     public static Color Accent(string worldKey)
     {
         string key = (worldKey ?? "").ToLowerInvariant();
-        if (key.Contains("museum")) return new Color(.77f, .66f, .96f);
-        if (key.Contains("historical") || key.Contains("rome")) return new Color(.95f, .65f, .35f);
-        if (key.Contains("cafe")) return new Color(.44f, .83f, .63f);
-        if (key.Contains("classroom")) return new Color(.49f, .72f, .95f);
-        return Glow;
+        if (key.Contains("museum")) return new Color(.74f, .58f, 1f);
+        if (key.Contains("historical") || key.Contains("rome")) return new Color(1f, .64f, .32f);
+        if (key.Contains("cafe")) return new Color(.33f, .88f, .64f);
+        if (key.Contains("classroom")) return new Color(.40f, .72f, 1f);
+        return new Color(1f, .55f, .48f);
     }
 
     public static string CurrentWorldKey()
@@ -243,6 +244,18 @@ public static class LumenUiStyle
     }
 
     /// <summary>Small round status dot (connection, microphone).</summary>
+    /// <summary>Draws a panel above every HUD canvas (they sort at 250 or lower) but below the front page.</summary>
+    public static void Raise(GameObject panel, int order = 300)
+    {
+        if (panel == null) return;
+        if (panel.GetComponent<Canvas>() == null) panel.AddComponent<Canvas>();
+        if (panel.GetComponent<GraphicRaycaster>() == null) panel.AddComponent<GraphicRaycaster>();
+        var raised = panel.GetComponent<RaisedPanel>();
+        if (raised == null) raised = panel.AddComponent<RaisedPanel>();
+        raised.order = order;
+        if (panel.activeInHierarchy) raised.Apply();
+    }
+
     public static Image Dot(Transform parent, string name, Color color, Vector2 anchorMin, Vector2 anchorMax)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
@@ -255,6 +268,10 @@ public static class LumenUiStyle
         // Inside a layout row the dot keeps a fixed small width and stays round.
         var element = go.AddComponent<LayoutElement>();
         element.minWidth = element.preferredWidth = 10f;
+        // Without a height the layout uses the circle sprite's native 64 px,
+        // which stretched every pill that carries a status dot.
+        element.minHeight = element.preferredHeight = 10f;
+        element.flexibleHeight = 0f;
         return image;
     }
 
@@ -316,5 +333,19 @@ public static class LumenUiStyle
         sprite.name = texture.name;
         sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
         return sprite;
+    }
+}
+
+/// <summary>Keeps a nested canvas sorted on top. Unity can drop overrideSorting set while the panel is hidden, so it is set again each time the panel opens.</summary>
+public sealed class RaisedPanel : MonoBehaviour
+{
+    public int order = 300;
+    private void OnEnable() => Apply();
+    public void Apply()
+    {
+        var canvas = GetComponent<Canvas>();
+        if (canvas == null) return;
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = order;
     }
 }

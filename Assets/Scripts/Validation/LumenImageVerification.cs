@@ -39,7 +39,7 @@ public sealed class LumenImageVerification : MonoBehaviour
         directory=Path.GetFullPath(path);Directory.CreateDirectory(directory);if(File.Exists(Path.Combine(directory,"journey.json")))throw new InvalidOperationException("Preserve previous image evidence.");report=new Report{startedUtc=DateTime.UtcNow.ToString("O"),buildId=Application.isEditor?"EDITOR_SOURCE_REVIEW":Application.buildGUID};
         oldScenario=PlayerPrefs.GetString(ScenarioRuntimeManager.SelectedScenarioKey,"");
         oldMicrophone=PlayerPrefs.GetInt("Lumen.VoiceEnabled",0);PlayerPrefs.SetInt("Lumen.VoiceEnabled",0);SpeechInputController.Instance?.SetListening(false);
-        oldOffline=PlayerPrefs.GetInt("Lumen.Offline",0);oldVisuals=PlayerPrefs.GetInt("Lumen.VisualAids",1);PlayerPrefs.SetInt("Lumen.Offline",0);PlayerPrefs.SetInt("Lumen.VisualAids",1);GeminiLiveConversation.Instance?.Reconnect();
+        oldOffline=PlayerPrefs.GetInt("Lumen.Offline",0);oldVisuals=ConversationImagePanel.PictureMode;PlayerPrefs.SetInt("Lumen.Offline",0);ConversationImagePanel.SetPictureMode(2);GeminiLiveConversation.Instance?.Reconnect();
         Application.runInBackground=true;deadline=Time.realtimeSinceStartup+480;StartCoroutine(Journey());
     }
     private void Check(bool value,string text){report.checks.Add((value?"PASS ":"FAIL ")+text);if(!value)report.errors.Add(text);Save();}
@@ -154,7 +154,7 @@ public sealed class LumenImageVerification : MonoBehaviour
     {
         if(finished)return;finished=true;report.status=report.errors.Count==0?"Passed":"Failed";report.finishedUtc=DateTime.UtcNow.ToString("O");Save();
         PlayerPrefs.SetInt("Lumen.VoiceEnabled",oldMicrophone);PlayerPrefs.SetString(ScenarioRuntimeManager.SelectedScenarioKey,oldScenario);PlayerPrefs.Save();SpeechInputController.Instance?.SetListening(oldMicrophone!=0);
-        PlayerPrefs.SetInt("Lumen.Offline",oldOffline);PlayerPrefs.SetInt("Lumen.VisualAids",oldVisuals);PlayerPrefs.Save();GeminiLiveConversation.Instance?.Reconnect();
+        PlayerPrefs.SetInt("Lumen.Offline",oldOffline);ConversationImagePanel.SetPictureMode(oldVisuals);PlayerPrefs.Save();GeminiLiveConversation.Instance?.Reconnect();
         if(!Application.isEditor)Application.Quit(report.errors.Count==0?0:2);
     }
 }

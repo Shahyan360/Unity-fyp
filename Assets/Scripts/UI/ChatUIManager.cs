@@ -44,11 +44,47 @@ public class ChatUIManager : MonoBehaviour
     private ObjectMetadata explicitResponseSpeaker;
     private ObjectMetadata pendingResponseSpeaker;
     private int streamingLine=-1;
+    // A reply's words appear when the guide starts saying them, not seconds before.
+    // The hold is short: if the voice is slow or off, the text shows anyway.
+    private const float RevealHoldSeconds = 2.2f;
+    private bool holdReply;
+    private float heldSince=-1f;
+    private string heldStreamText, heldFinalLine;
+    private SpeechOutputController replyVoice;
     private int liveUserLine=-1;
     public void ShowLiveInput(string text)
     {
         if(liveUserLine<0){AppendChatLine("You: "+text);liveUserLine=chatLines.Count-1;}
-        else if(liveUserLine<chatLines.Count)chatLines[liveUserLine]="You: "+text;
+        else if(liveUserLine<chatLines.Count){chatLines[liveUserLine]="You: "+text;RefreshTranscript();}
+    }
+
+    // Names in bold colour (you in blue, the speaker in the world's colour),
+    // words exactly as said, and system notes in soft italics. Reply text is
+    // wrapped in noparse so nothing in it can be read as formatting.
+    private string RenderTranscript()
+    {
+        var builder=new System.Text.StringBuilder();
+        string speakerColour="#"+ColorUtility.ToHtmlStringRGB(Color.Lerp(LumenUiStyle.CurrentAccent,Color.white,.15f));
+        foreach(string line in chatLines)
+        {
+            string entry=line??"";
+            int colon=entry.IndexOf(": ",System.StringComparison.Ordinal);
+            if(colon>0&&colon<32)
+            {
+                string name=entry.Substring(0,colon);
+                string body=entry.Substring(colon+2).Replace("</noparse>","");
+                builder.Append("<b><color=").Append(name=="You"?"#A9BCFF":speakerColour).Append('>').Append(Escape(name)).Append(":</color></b> <noparse>").Append(body).Append("</noparse>\n");
+            }
+            else builder.Append("<i><color=#B9B4CF><noparse>").Append(entry.Replace("</noparse>","")).Append("</noparse></color></i>\n");
+            builder.Append("<size=40%>\n</size>");
+        }
+        return builder.ToString();
+    }
+    private static string Escape(string value)=>value.Replace("<","").Replace(">","");
+    private void RefreshTranscript()
+    {
+        if(tmpChatOutput!=null){tmpChatOutput.richText=true;tmpChatOutput.text=RenderTranscript();ResizeChatOutput();}
+        if(legacyChatOutput!=null)legacyChatOutput.text=string.Join("\n",chatLines)+"\n";
     }
     public void ResetLiveTurn(){liveUserLine=-1;streamingLine=-1;pendingResponseSpeaker=null;}
     public void ShowLiveOutput(string text){pendingResponseSpeaker=GeminiLiveConversation.Instance?.Partner;ShowStreamingText(text);}
@@ -208,6 +244,7 @@ public class ChatUIManager : MonoBehaviour
             return;
         }
 
+        RevealHeldReply();
         FindAnyObjectByType<SpeechOutputController>()?.CancelSpeech();
         if (objectRaycaster == null) objectRaycaster = FindAnyObjectByType<ObjectRaycaster>();
         ObjectMetadata lookedAt = explicitResponseSpeaker != null ? explicitResponseSpeaker
@@ -237,6 +274,9 @@ public class ChatUIManager : MonoBehaviour
         AppendChatLine($"You: {userMessage}");
         ClearInputText();
         SetLoadingState(true);
+        replyVoice = FindAnyObjectByType<SpeechOutputController>();
+        holdReply = replyVoice != null && LumenPreferences.GetInt("Lumen.MuteVoice",0)==0 && LumenPreferences.GetInt("Lumen.SpeechVolume",90)>0;
+        heldSince = -1f; heldStreamText = heldFinalLine = null;
 
         StartCoroutine(aiClient.SendChatMessage(
             userMessage,
@@ -277,6 +317,7 @@ public class ChatUIManager : MonoBehaviour
 
     public void InterruptCurrentReply()
     {
+        RevealHeldReply();
         if(aiClient!=null)aiClient.CancelRequest();
         FindAnyObjectByType<SpeechOutputController>()?.CancelSpeech();
         SetLoadingState(false);ResetLiveTurn();
@@ -284,6 +325,7 @@ public class ChatUIManager : MonoBehaviour
 
     public void InterruptLocalReply()
     {
+        RevealHeldReply();
         aiClient?.CancelLocalRequest();
         FindAnyObjectByType<SpeechOutputController>()?.CancelSpeech();
         SetLoadingState(false);
@@ -291,13 +333,12 @@ public class ChatUIManager : MonoBehaviour
     }
     private void ShowStreamingText(string text)
     {
+        if(holdReply){heldStreamText=text;if(heldSince<0)heldSince=Time.unscaledTime;return;}
         var identity=FindAnyObjectByType<ScenarioCharacterIdentity>();
-        string label=pendingResponseSpeaker!=null&&pendingResponseSpeaker.category=="Person"?pendingResponseSpeaker.GetDisplayName():identity!=null?identity.DisplayName:"Kai";
+        string label=pendingResponseSpeaker!=null&&pendingResponseSpeaker.category=="Person"?pendingResponseSpeaker.GetDisplayName():identity!=null?identity.DisplayName:"Guide";
         if(streamingLine<0){AppendChatLine(label+": "+text);streamingLine=chatLines.Count-1;}
         else if(streamingLine<chatLines.Count)chatLines[streamingLine]=label+": "+text;
-        string rendered=string.Join("\n",chatLines)+"\n";
-        if(tmpChatOutput!=null){tmpChatOutput.text=rendered;ResizeChatOutput();}
-        if(legacyChatOutput!=null)legacyChatOutput.text=rendered;
+        RefreshTranscript();
     }
 
     private string GetScenario(ObjectMetadata currentObject)
@@ -342,8 +383,9 @@ public class ChatUIManager : MonoBehaviour
         SetLoadingState(false);
         string speakerName = pendingResponseSpeaker != null && pendingResponseSpeaker.category == "Person"
             ? pendingResponseSpeaker.GetDisplayName() : response.speaker_name;
-        if (string.IsNullOrWhiteSpace(speakerName)) speakerName = "Lumen";
-        AppendChatLine($"{speakerName}: {response.response}");
+        if (string.IsNullOrWhiteSpace(speakerName)) speakerName = "Guide";
+        if (holdReply){heldStreamText=null;heldFinalLine=$"{speakerName}: {response.response}";if(heldSince<0)heldSince=Time.unscaledTime;}
+        else AppendChatLine($"{speakerName}: {response.response}");
         SetStatus(response.offline ? "Using the local knowledge collection" : "Ready for your next question");
         ExplorationNotebook.Record(response);
         ResponseReceived?.Invoke(response);
@@ -362,6 +404,7 @@ public class ChatUIManager : MonoBehaviour
     private void HandleChatError(string errorMessage)
     {
         // Keep any partial reply, but ensure the next turn gets its own line.
+        RevealHeldReply();
         streamingLine = -1;
         pendingResponseSpeaker = null;
         explicitResponseSpeaker = null;
@@ -398,6 +441,21 @@ public class ChatUIManager : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        if(!holdReply||heldSince<0)return;
+        if((replyVoice!=null&&replyVoice.IsSpeaking)||Time.unscaledTime-heldSince>=RevealHoldSeconds||replyVoice==null)RevealHeldReply();
+    }
+
+    private void RevealHeldReply()
+    {
+        if(!holdReply)return;
+        holdReply=false;heldSince=-1f;
+        string stream=heldStreamText,final=heldFinalLine;heldStreamText=heldFinalLine=null;
+        if(final!=null)AppendChatLine(final);
+        else if(stream!=null)ShowStreamingText(stream);
+    }
+
     private void AppendChatLine(string line)
     {
         chatLines.Add(line);
@@ -405,21 +463,12 @@ public class ChatUIManager : MonoBehaviour
         while (chatLines.Count > maxStoredMessages)
         {
             chatLines.RemoveAt(0);
+            // Keep the live and streaming indices pointing at the same lines.
+            if (streamingLine >= 0) streamingLine--;
+            if (liveUserLine >= 0) liveUserLine--;
         }
 
-        string chatText = string.Join("\n", chatLines) + "\n";
-
-        if (tmpChatOutput != null)
-        {
-            tmpChatOutput.richText = false;
-            tmpChatOutput.text = chatText;
-            ResizeChatOutput();
-        }
-
-        if (legacyChatOutput != null)
-        {
-            legacyChatOutput.text = chatText;
-        }
+        RefreshTranscript();
 
         if (chatScrollRect != null)
         {
@@ -474,14 +523,7 @@ public class ChatUIManager : MonoBehaviour
         bool museum = ScenarioRuntimeManager.GetScenarioForScene(scene) == "museum";
         if (museum) introduction = "Welcome to the Museum of Human Ideas. Choose an artifact to explore its story.";
         chatLines.Add(introduction);
-
-        string chatText = string.Join("\n", chatLines) + "\n";
-
-        if (tmpChatOutput != null)
-        {
-            tmpChatOutput.text = chatText;
-            ResizeChatOutput();
-        }
+        RefreshTranscript();
     }
 
     private void ApplyDemoVisualPolish()
@@ -710,6 +752,20 @@ public class ChatUIManager : MonoBehaviour
     }
 
     public void RefreshReadability()=>ResizeChatOutput();
+
+    /// <summary>A line the guide says without being asked (for example the next practice line).</summary>
+    public void AddGuideLine(string text)
+    {
+        if(string.IsNullOrWhiteSpace(text))return;
+        RevealHeldReply();
+        var identity=FindAnyObjectByType<ScenarioCharacterIdentity>();
+        AppendChatLine((identity!=null?identity.DisplayName:"Guide")+": "+text.Trim());
+    }
+
+    public void FocusInput()
+    {
+        if(tmpInputField!=null&&tmpInputField.isActiveAndEnabled){tmpInputField.ActivateInputField();tmpInputField.Select();}
+    }
 
     private void SetupRuntimeChatScrollRect()
     {

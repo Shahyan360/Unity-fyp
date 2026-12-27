@@ -24,14 +24,20 @@ public sealed class RomanArenaPerformance:MonoBehaviour
         second = CreateFighter("Titus", 1.14f, "RomanCitizen");
         firstAnimator=first!=null?first.GetComponentInChildren<Animator>():null;secondAnimator=second!=null?second.GetComponentInChildren<Animator>():null;
         // Three baked seated poses and shared costume palettes; no extra live facial rigs.
-        var source=Resources.Load<GameObject>("ScenarioCharacters/Marcus");if(source==null)return;
+        // Different faces in the stands, not one man repeated. Each costume is
+        // only fitted to its own body, so pair each body with its own costume.
+        (string face,string style)[] faces={("Marcus","RomanCitizen"),("Orion","RomanGuard"),("Marcus","RomanCitizen"),("Orion","RomanGuard"),("Marcus","RomanCitizen"),("Orion","RomanGuard")};
         var variants = new List<(List<(Mesh mesh, Material[] materials, Matrix4x4 transform)> meshes, Vector3 hips)>();
-        Color[] palette={new Color(.90f,.87f,.78f),new Color(.63f,.72f,.68f),new Color(.68f,.56f,.45f)};
-        for(int variation=0;variation<3;variation++)
+        Color[] palette={new Color(.90f,.87f,.78f),new Color(.63f,.72f,.68f),new Color(.68f,.56f,.45f),new Color(.72f,.30f,.26f),new Color(.36f,.47f,.66f),new Color(.80f,.66f,.34f)};
+        for(int variation=0;variation<faces.Length;variation++)
         {
-            var template=Instantiate(source);template.transform.position=Vector3.zero;CharacterWardrobe.Apply(template.transform,"RomanCitizen");
-            var animator=template.GetComponentInChildren<Animator>();animator.Play("Armature|Sitting_Idle_Loop",0,.15f+variation*.28f);animator.Update(0f);animator.enabled=false;
-            var head=animator.GetBoneTransform(HumanBodyBones.Head);if(head!=null)head.Rotate(Vector3.up,(variation-1)*12,Space.Self);
+            var source=Resources.Load<GameObject>("ScenarioCharacters/"+faces[variation].face);if(source==null)continue;
+            var template=Instantiate(source);template.transform.position=Vector3.zero;
+            if(!CharacterWardrobe.Apply(template.transform,faces[variation].style)){template.SetActive(false);Destroy(template);continue;}
+            // Spectators do not carry the guard's sword.
+            foreach(Transform part in template.GetComponentsInChildren<Transform>(true))if(part.name.IndexOf("gladius",System.StringComparison.OrdinalIgnoreCase)>=0)part.gameObject.SetActive(false);
+            var animator=template.GetComponentInChildren<Animator>();animator.Play("Armature|Sitting_Idle_Loop",0,.15f+(variation%3)*.28f);animator.Update(0f);animator.enabled=false;
+            var head=animator.GetBoneTransform(HumanBodyBones.Head);if(head!=null)head.Rotate(Vector3.up,((variation%3)-1)*12,Space.Self);
             var meshes=new List<(Mesh mesh,Material[] materials,Matrix4x4 transform)>();
             var paletteMaterials=new Dictionary<Material,Material>();
             foreach(var skin in template.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -54,6 +60,7 @@ public sealed class RomanArenaPerformance:MonoBehaviour
             template.SetActive(false);
             Destroy(template);
         }
+        if(variants.Count==0)return;
         var groups=new Dictionary<Material,List<CombineInstance>>();
         foreach (var bench in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
         {

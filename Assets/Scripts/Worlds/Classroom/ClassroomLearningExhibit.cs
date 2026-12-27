@@ -102,8 +102,9 @@ public static class ClassroomLearningExhibit
                 label.name="ActiveLessonBoard";
                 label.richText=true;
                 label.text="<line-height=140%>"+topic+"\n"+shortExplanation+"\nSimplified teaching representation; not to scale.</line-height>";
-                label.rectTransform.sizeDelta=new Vector2(6.6f,1.65f);label.alignment=TextAlignmentOptions.Center;
-                label.textWrappingMode=TextWrappingModes.Normal;label.enableAutoSizing=true;label.fontSizeMin=1.8f;label.fontSizeMax=2.4f;label.overflowMode=TextOverflowModes.Ellipsis;
+                // Narrower than the blackboard, so the lines no longer run past its frame.
+                label.rectTransform.sizeDelta=new Vector2(5.6f,1.65f);label.alignment=TextAlignmentOptions.Center;
+                label.textWrappingMode=TextWrappingModes.Normal;label.enableAutoSizing=true;label.fontSizeMin=1.5f;label.fontSizeMax=2.4f;label.overflowMode=TextOverflowModes.Ellipsis;
             }
         }
         LearningModelInspection.Attach(activeModelRoot,station+Vector3.up*1.35f);

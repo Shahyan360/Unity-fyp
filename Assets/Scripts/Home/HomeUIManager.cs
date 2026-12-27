@@ -66,7 +66,7 @@ public class HomeUIManager : MonoBehaviour
     }
     public void ShowLiveOutput(string text)
     {
-        var identity=FindAnyObjectByType<ScenarioCharacterIdentity>();string label=identity!=null?identity.DisplayName:"Kai";
+        var identity=FindAnyObjectByType<ScenarioCharacterIdentity>();string label=identity!=null?identity.DisplayName:"Guide";
         if(liveOutputLine<0){AddChatLine(label+": "+text);liveOutputLine=chatLines.Count-1;}
         else if(liveOutputLine<chatLines.Count)chatLines[liveOutputLine]=label+": "+text;
         if(chatOutputText!=null)chatOutputText.text=string.Join("\n",chatLines)+"\n";

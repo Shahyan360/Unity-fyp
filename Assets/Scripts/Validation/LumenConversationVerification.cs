@@ -227,7 +227,7 @@ public sealed class LumenConversationVerification:MonoBehaviour
         button?.GetComponent<Button>().onClick.Invoke();
         var professor=GameObject.Find("Choose Professor");Check(professor!=null,"Named guide choices visible");
         yield return Capture("01-hub-guide-menu");professor?.GetComponent<Button>().onClick.Invoke();yield return new WaitForSecondsRealtime(1);yield return Ready();
-        Check(FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName=="Professor Theo","Guide button switches appearance");
+        Check(FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName=="Professor Hassan","Guide button switches appearance");
         PlayerPrefs.SetString("Lumen.Character.HomeScene","OpeningHero");
         yield return Load("ancient_rome","HistoricalPlace");if(finished)yield break;
         var player=FindAnyObjectByType<CafeWalkController>();Vector3 start=player.transform.position;

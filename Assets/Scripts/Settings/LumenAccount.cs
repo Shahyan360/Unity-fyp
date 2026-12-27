@@ -116,7 +116,7 @@ public static class LumenAccount
         yield return Send("POST", path, payload, null, (code, body) =>
         {
             var response = Parse(body);
-            if (code == 0) { done?.Invoke(false, "Lumen's local runtime isn't running. Start it, then try again."); return; }
+            if (code == 0) { done?.Invoke(false, "The local AI service isn't running. Start it, then try again."); return; }
             if ((code == 200 || code == 201) && response != null && !string.IsNullOrEmpty(response.token))
             {
                 Store(response, keepToken: false);

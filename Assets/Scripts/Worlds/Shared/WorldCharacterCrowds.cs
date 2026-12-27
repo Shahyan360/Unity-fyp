@@ -107,6 +107,41 @@ public static class WorldCharacterCrowds
             SpawnImportedVisitor(crowd.transform,GroundPosition(null,position),citizenId++,position.z>5f?"temple":position.z>-14f?"Colosseum":"market");
     }
 
+    // Romans dyed wool with madder, weld, woad and ochre; vary the tunics so
+    // the street is not one beige crowd.
+    private static readonly Color[] TunicDyes =
+    {
+        new Color(.70f, .26f, .22f), new Color(.46f, .52f, .30f), new Color(.80f, .62f, .30f),
+        new Color(.32f, .44f, .64f), new Color(.52f, .32f, .48f), new Color(.86f, .82f, .72f)
+    };
+    private static readonly System.Collections.Generic.Dictionary<(Material, int), Material> dyed = new System.Collections.Generic.Dictionary<(Material, int), Material>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetDyes() { dyed.Clear(); }
+
+    private static void TintTunic(GameObject visual, int id)
+    {
+        int dye = (id * 5 + 2) % TunicDyes.Length;
+        foreach (var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (skin.GetComponent<TailoredClothingMesh>() == null) continue;
+            var materials = skin.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                var source = materials[i];
+                if (source == null || source.name.IndexOf("woven cloth", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!dyed.TryGetValue((source, dye), out var tinted) || tinted == null)
+                {
+                    tinted = LumenRuntimeResources.Own(new Material(source) { name = source.name + " dyed " + dye });
+                    tinted.color = TunicDyes[dye];
+                    dyed[(source, dye)] = tinted;
+                }
+                materials[i] = tinted; changed = true;
+            }
+            if (changed) skin.sharedMaterials = materials;
+        }
+    }
+
     private static void SpawnImportedVisitor(Transform parent, Vector3 position, int id, string place)
     {
         string style=id%3==0?"RomanGuard":"RomanCitizen";
@@ -132,6 +167,7 @@ public static class WorldCharacterCrowds
         }
 
         CharacterWardrobe.Apply(visual.transform,style);
+        TintTunic(visual, id);
         CapsuleCollider select = visitor.AddComponent<CapsuleCollider>();
         select.center = new Vector3(0f, 0.88f, 0f);
         select.height = 1.8f;
@@ -264,7 +300,7 @@ public static class WorldCharacterCrowds
         data.displayName = id % 4 == 0 ? "Market storyteller" : id % 4 == 1 ? "Roman neighbor" : id % 4 == 2 ? "Street vendor" : "Arena visitor";
         data.objectName = data.displayName;
         data.category = "Person";
-        data.descriptionSummary = "A resident visiting the " + place + " in this Ancient Rome learning world. Say hello, ask what daily life is like, or ask Lumen about the nearby buildings.";
+        data.descriptionSummary = "A resident visiting the " + place + " in this Ancient Rome learning world. Say hello, ask what daily life is like, or ask your guide about the nearby buildings.";
         data.description = data.descriptionSummary;
         data.contextualTags = "ancient rome, person, daily life, " + place + ", conversation";
         data.isInteractable = true;

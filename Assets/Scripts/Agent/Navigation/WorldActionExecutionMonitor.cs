@@ -24,7 +24,12 @@ public sealed class WorldActionExecutionMonitor : MonoBehaviour
         if(difference.magnitude < (playerMotor != null ? .5f : guideMotor != null ? guideMotor.stoppingDistance+.25f : .5f))
         {Execution.Set("completed","Arrived at "+Execution.target+".");return;}
         if(playerMotor!=null&&!playerMotor.IsWalking)
-        {Execution.Set("cancelled","Walking stopped before arrival.");return;}
+        {
+            // Routes end on the nearest walkable point, which can sit a little off the named spot.
+            if(difference.magnitude<2.6f)Execution.Set("completed","Arrived at "+Execution.target+".");
+            else Execution.Set("cancelled","Walking stopped before arrival.");
+            return;
+        }
         if(guideMotor!=null&&(!guideMotor.enabled||!guideMotor.isOnNavMesh||(!guideMotor.pathPending&&guideMotor.pathStatus!=NavMeshPathStatus.PathComplete)))
         {Execution.Set("failed","The route is no longer traversable.");return;}
         if(Vector3.Distance(previous,transform.position)>.08f){lastProgress=Time.unscaledTime;previous=transform.position;}

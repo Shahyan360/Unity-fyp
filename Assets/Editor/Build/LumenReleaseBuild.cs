@@ -40,7 +40,7 @@ public static class LumenReleaseBuild
                 scenes = new[] { "Assets/Scenes/HomeScene.unity", "Assets/Scenes/Classroom.unity",
                     "Assets/Scenes/HistoricalPlace.unity", "Assets/Scenes/Cafestore.unity" },
                 target = target,
-                locationPathName = web ? output : Path.Combine(output, "Lumen.exe"),
+                locationPathName = web ? output : Path.Combine(output, "EmbodiedAI.exe"),
                 options = BuildOptions.DetailedBuildReport
             };
             var report = BuildPipeline.BuildPlayer(options);

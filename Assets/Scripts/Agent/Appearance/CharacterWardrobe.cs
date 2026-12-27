@@ -9,7 +9,7 @@ public static class CharacterWardrobe
     private static readonly System.Collections.Generic.Dictionary<string,Material> sleeveSurfaces=new System.Collections.Generic.Dictionary<string,Material>();
     public static readonly string[] Styles={"OpeningHero","MuseumMystic","Professor","RomanCitizen","RomanGuard","CafeHost"};
     public static string Resource(string style)=>style=="OpeningHero"?"Kai":style=="MuseumMystic"||style=="RomanGuard"?"Orion":style=="Professor"?"Theo":style=="CafeHost"?"Maya":"Marcus";
-    public static string Label(string style)=>style=="CafeHost"?"Maya":style=="OpeningHero"?"Kai":style=="MuseumMystic"?"Orion":style=="Professor"?"Professor Theo":style=="RomanGuard"?"Lucius":"Aurelius";
+    public static string Label(string style)=>style=="CafeHost"?"Maya":style=="OpeningHero"?"Adam":style=="MuseumMystic"?"Omar":style=="Professor"?"Professor Hassan":style=="RomanGuard"?"Lucius":"Aurelius";
     public static string Default(string scene)=>scene=="Cafestore"?"CafeHost":scene=="Museum"?"MuseumMystic":scene=="Classroom"?"Professor":scene=="HistoricalPlace"?"RomanCitizen":"OpeningHero";
 
     /// <summary>False keeps each character's tailored costume (Roman tunic, guard armour, Kai's scarf...).

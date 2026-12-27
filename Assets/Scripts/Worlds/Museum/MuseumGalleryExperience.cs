@@ -42,6 +42,7 @@ public static class MuseumGalleryExperience
         AddInteriorDetails();
         AddGalleryLighting();
         MuseumArchitecture.Extend(gallery.transform);
+        MuseumArchitecture.DressArrivalHall(gallery.transform);
 
         CreateArtifact("Rosetta Stone", "Egyptian decree, 196 BCE", "A decree from 196 BCE written in Egyptian hieroglyphic, Demotic, and Ancient Greek. Because scholars could read Greek, it helped decipher hieroglyphs; it is not a bilingual dictionary.", "egypt, writing, language, ptolemaic, 196 bce", new Vector3(-7.1f, 0f, 2.3f), BuildRosettaStone);
         CreateArtifact("Antikythera Mechanism", "Greek astronomical instrument", "A fragmented ancient Greek geared device, probably from the second or first century BCE, that modelled astronomical cycles. Its exact original purpose is still debated.", "greece, astronomy, technology, gears, antiquity", new Vector3(-2.5f, 0f, 2.3f), BuildAntikythera);
@@ -77,6 +78,7 @@ public static class MuseumGalleryExperience
             GameObject courtyard = Object.Instantiate(source, gallery.transform, false);
             courtyard.transform.localPosition = new Vector3(0f, 0f, -9f);
             courtyard.name = "Compact classical entrance courtyard";
+            ModelBranding.ScrubCourtyard(courtyard);
         }
         // Separate invisible physics preserves the 5.5 m doorway and level route.
         AddStructureCollider("Courtyard walkable foundation", new Vector3(0f,-.14f,-14.5f), new Vector3(15f,.28f,11f));
@@ -98,6 +100,27 @@ public static class MuseumGalleryExperience
             }
         }
         AddStructureCollider("Courtyard end boundary",new Vector3(0f,.25f,-20f),new Vector3(15f,.5f,.2f));
+        // One continuous stone threshold under the portico, so no seam shows between
+        // the courtyard paving and the hall floor.
+        CreateBox("Entrance threshold",new Vector3(0f,-.02f,-9.1f),new Vector3(6.2f,.06f,1.6f),limestone,false);
+        // The facade continues past the courtyard walls, with cypress gardens beyond,
+        // instead of ending in open dark space at either side.
+        foreach (int side in new[]{-1,1})
+        {
+            CreateBox("Facade extension",new Vector3(side*12.2f,3.2f,-9.15f),new Vector3(9.6f,6.4f,.5f),limestone,false);
+            CreateBox("Facade extension cornice",new Vector3(side*12.2f,6.5f,-9.35f),new Vector3(9.8f,.3f,.9f),ivory,false);
+            CreateBox("Facade extension plinth",new Vector3(side*12.2f,.3f,-9.45f),new Vector3(9.8f,.6f,.5f),ivory,false);
+            CreateBox("Courtyard garden wall",new Vector3(side*8.4f,1.1f,-14.6f),new Vector3(.4f,2.2f,11.2f),limestone,false);
+            CreateBox("Garden wall coping",new Vector3(side*8.4f,2.25f,-14.6f),new Vector3(.6f,.12f,11.4f),ivory,false);
+            GameObject olive=Resources.Load<GameObject>("LumenCollection/CityOlivePlanter");
+            if(olive!=null)foreach(float z in new[]{-11.5f,-15f,-18.5f})
+            {
+                var tree=Object.Instantiate(olive,gallery.transform,false);tree.name="Courtyard garden olive";
+                tree.transform.localPosition=new Vector3(side*10.2f,0f,z);tree.transform.localScale=Vector3.one*1.35f;
+                tree.transform.localRotation=Quaternion.Euler(0,z*23f,0);
+            }
+            CreateBox("Garden lawn",new Vector3(side*11.6f,-.02f,-14.6f),new Vector3(6.2f,.04f,11.2f),MakeMaterial("Museum garden lawn",new Color(.20f,.36f,.18f)),false);
+        }
     }
 
     private static void AddStructureCollider(string name, Vector3 position, Vector3 size)

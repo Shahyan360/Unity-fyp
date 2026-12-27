@@ -79,7 +79,7 @@ public sealed class LumenLiveWalkVerification:MonoBehaviour
             Check(travel.Succeeded,"Actual world "+worlds[index]+" / "+SceneManager.GetActiveScene().name);yield return Ready();
             if(index==0)
             {
-                yield return Ask("Please remember that my name is Robin and I enjoy astronomy. Briefly introduce yourself.","Kai");
+                yield return Ask("Please remember that my name is Robin and I enjoy astronomy. Briefly introduce yourself.","Adam");
                 // A bounded external acceptance step may restart the owned local service here.
                 yield return new WaitForSecondsRealtime(20);yield return Ready();
                 yield return Ask("What is my name, and what topic did I say I enjoy?","Robin");

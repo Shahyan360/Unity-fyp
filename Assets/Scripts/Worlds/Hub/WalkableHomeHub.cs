@@ -78,6 +78,7 @@ public static class WalkableHomeHub
         AddAreaLight(world.transform, "Garden moon fill", new Vector3(0f, 9f, 38f), new Color(.92f,.85f,.72f), 1.7f, 34f);
         AddAreaLight(world.transform, "Portal color wash", new Vector3(0f, 5f, 48f), new Color(.74f,.85f,.92f), 1.2f, 22f);
         ConfigureGardenLighting(world.transform);
+        HubColourUpgrade.Apply(world.transform);
     }
 
     private static void AddAtriumArchitecture(Transform parent, Material stone, Material brass, Material leaf)
@@ -510,7 +511,7 @@ public static class WalkableHomeHub
         pedestal.GetComponent<Renderer>().sharedMaterial = MaterialFor("Beacon sandstone plinth", new Color(0.78f, 0.63f, 0.40f));
         Object.Destroy(pedestal.GetComponent<Collider>());
         var plaque=pedestal.AddComponent<ObjectMetadata>();plaque.objectName=plaque.displayName="Discover the Solar System";
-        plaque.category="Arrival orientation";plaque.description="The orrery beside this plinth is an interactive schematic of our Solar System. Ask Kai about a planet, or choose a destination portal.";plaque.isInteractable=true;
+        plaque.category="Arrival orientation";plaque.description="The orrery beside this plinth is an interactive schematic of our Solar System. Ask Adam about a planet, or choose a destination portal.";plaque.isInteractable=true;
         AddWorldText(parent,"BEGIN WITH A QUESTION",new Vector3(0,1.0f,39.7f),.24f,new Color(.87f,.85f,.75f),new Vector2(4,.55f));
     }
 

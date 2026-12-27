@@ -153,15 +153,21 @@ public sealed class AgentAnimator : MonoBehaviour
 
         bool talking = speech != null ? speech.isPlaying : Time.unscaledTime < speakingUntil;
         bool gesturing = Time.unscaledTime < actionUntil && activeAction != "idle" && activeAction != "listen";
-        string desired = speed > 2.3f && states.ContainsKey("jog") ? "jog" : speed > 0.16f ? "walk" : talking || gesturing ? "talk" : "idle";
+        // Separate start and stop thresholds so a guide easing to a halt does
+        // not flicker between the walk and idle clips.
+        bool wasJog = activeState != 0 && states.TryGetValue("jog", out int jogState) && activeState == jogState;
+        bool wasWalk = activeState != 0 && states.TryGetValue("walk", out int walkState) && activeState == walkState;
+        bool jog = states.ContainsKey("jog") && speed > (wasJog ? 2.05f : 2.6f);
+        bool walk = speed > (wasWalk || wasJog ? 0.12f : 0.3f);
+        string desired = jog ? "jog" : walk ? "walk" : talking || gesturing ? "talk" : "idle";
         if (speed <= 0.16f && Time.unscaledTime < actionUntil &&
             (activeAction == "point" || activeAction == "show_model" || activeAction == "show_catalog")) desired = "point";
         // Match the stride to the actual ground speed so feet do not slide.
-        animator.speed = desired == "walk" ? Mathf.Clamp(speed / 1.35f, 0.7f, 1.45f) : desired == "jog" ? Mathf.Clamp(speed / 3.1f, 0.75f, 1.4f) : 1f;
+        animator.speed = desired == "walk" ? Mathf.Clamp(speed / 1.35f, 0.8f, 1.35f) : desired == "jog" ? Mathf.Clamp(speed / 3.1f, 0.8f, 1.35f) : 1f;
         if (!states.TryGetValue(desired, out int state) && !states.TryGetValue("idle", out state)) return;
         if (state == activeState || !animator.HasState(0, state)) return;
         activeState = state;
-        animator.CrossFadeInFixedTime(state, 0.24f, 0, 0f);
+        animator.CrossFadeInFixedTime(state, desired == "walk" || desired == "jog" ? 0.18f : 0.32f, 0, 0f);
     }
 
     private void LateUpdate()

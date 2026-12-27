@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed class ScenarioCharacterIdentity : MonoBehaviour
 {
     [SerializeField] private string characterId = "lumen";
-    [SerializeField] private string displayName = "Lumen";
+    [SerializeField] private string displayName = "Guide";
     [SerializeField] private string role = "World guide";
     [SerializeField] private string voiceName = "Microsoft David Desktop";
     [SerializeField] private int speechRate;
@@ -68,8 +68,8 @@ public sealed class ScenarioCharacterIdentity : MonoBehaviour
                 description = "Ada is a patient science teacher. She introduces one exhibit at a time, uses understandable examples, checks understanding, and encourages questions without judging the learner.";
                 break;
             case "home":
-                identity.characterId="lumen";identity.displayName="Kai";identity.role="Your discovery companion";
-                resource="Marcus";description="Kai is a friendly fictional host who welcomes visitors and helps them choose a world.";
+                identity.characterId="lumen";identity.displayName="Adam";identity.role="Your guide";
+                resource="Marcus";description="Adam is a friendly fictional host who welcomes visitors and helps them choose a world.";
                 break;
             default:
                 return identity;

@@ -29,8 +29,14 @@ public sealed class LumenInteractionVerification : MonoBehaviour
         while(reply==null&&Time.realtimeSinceStartup<until)yield return null;
         chat.ResponseReceived-=received;
         var transcript=(TMPro.TMP_Text)typeof(ChatUIManager).GetField("tmpChatOutput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(chat);
+        // The transcript is formatted; compare the words as displayed.
+        string Shown(){transcript.ForceMeshUpdate(true,true);return transcript.GetParsedText();}
+        // The written reply is revealed as the voice starts (or after a short
+        // hold), so give it a moment to appear.
+        float revealBy=Time.realtimeSinceStartup+4f;
+        while(reply!=null&&!Shown().Contains(reply.speaker_name+": "+reply.response)&&Time.realtimeSinceStartup<revealBy)yield return null;
         Check(reply!=null&&(reply.response_source=="ollama"||reply.response_source=="local-reference")&&reply.spoken_stream&&
-            transcript.text.Contains(reply.speaker_name+": "+reply.response),
+            Shown().Contains(reply.speaker_name+": "+reply.response),
             "Streamed object answer belongs to guide while another person remains selected"+
             " (source="+(reply!=null?reply.response_source:"no reply")+
             ", streamed="+(reply!=null&&reply.spoken_stream)+")");
@@ -43,7 +49,7 @@ public sealed class LumenInteractionVerification : MonoBehaviour
         show.Invoke(chat,new object[]{"Preserved partial reply"});
         typeof(ChatUIManager).GetMethod("HandleChatError",flags).Invoke(chat,new object[]{"Verification interruption"});
         show.Invoke(chat,new object[]{"Separate next reply"});
-        Check(transcript.text.Contains("Preserved partial reply")&&transcript.text.Contains("Separate next reply"),
+        Check(Shown().Contains("Preserved partial reply")&&Shown().Contains("Separate next reply"),
             "Next streamed reply preserves a failed turn's partial transcript");
         chat.InterruptLocalReply();
 

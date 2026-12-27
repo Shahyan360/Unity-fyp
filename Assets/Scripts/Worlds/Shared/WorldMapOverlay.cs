@@ -19,7 +19,7 @@ public sealed class WorldMapOverlay : MonoBehaviour
     private RectTransform plan;
     private RawImage planImage;
     private AspectRatioFitter planFit;
-    private RectTransform visitorMarker, guideMarker;
+    private RectTransform visitorMarker, guideMarker, visitorPulse;
     private RectTransform listContent;
     private TMP_Text status, guideLegend;
     private Texture2D texture;
@@ -93,6 +93,7 @@ public sealed class WorldMapOverlay : MonoBehaviour
         planFit = planObject.GetComponent<AspectRatioFitter>();
         planFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
 
+        visitorPulse = NewImage(plan, "You are here pulse", LumenUiStyle.Circle, new Color(1f, 1f, 1f, .25f), 30f);
         visitorMarker = NewImage(plan, "You are here", Arrow, LumenUiStyle.Paper, 26f);
         guideMarker = NewImage(plan, "Guide position", LumenUiStyle.Circle, accent, 16f);
         var ring = guideMarker.gameObject.AddComponent<Outline>();
@@ -203,9 +204,16 @@ public sealed class WorldMapOverlay : MonoBehaviour
     {
         bool showVisitor = texture != null && visitor != null;
         visitorMarker.gameObject.SetActive(showVisitor);
+        visitorPulse.gameObject.SetActive(showVisitor);
         if (showVisitor)
         {
             Anchor(visitorMarker, Normalised(visitor.position));
+            // A slow breathing ring so "you are here" is found at a glance.
+            Anchor(visitorPulse, Normalised(visitor.position));
+            float phase = LumenAccessibility.ReducedMotion ? .5f : Mathf.Repeat(Time.unscaledTime * .7f, 1f);
+            visitorPulse.localScale = Vector3.one * (1f + phase * 1.4f);
+            visitorPulse.GetComponent<Image>().color = new Color(1f, 1f, 1f, .38f * (1f - phase));
+            visitorPulse.SetAsLastSibling();
             var view = Camera.main != null ? Camera.main.transform.forward : visitor.forward;
             float yaw = Mathf.Atan2(view.x, view.z) * Mathf.Rad2Deg;
             visitorMarker.localEulerAngles = new Vector3(0f, 0f, -yaw);
@@ -262,6 +270,7 @@ public sealed class WorldMapOverlay : MonoBehaviour
                 if (group.primary) primaryMarkers.Add(rect);
             }
         }
+        SpreadMarkers();
         // Destinations above exhibits, and the visitor above everything (Track keeps it last).
         foreach (var rect in primaryMarkers) rect.SetAsLastSibling();
         primaryMarkers.Clear();
@@ -381,13 +390,30 @@ public sealed class WorldMapOverlay : MonoBehaviour
             }
         }
         var pixels = new Color32[width * height];
-        var fill = new Color32(255, 255, 255, 30);
-        var edge = (Color32)new Color(accent.r, accent.g, accent.b, .85f);
+        // Walkable ground is a soft wash of the world's accent with a bright rim and a
+        // faint glow outside it; the rest of the well carries a light grid.
+        var fill = (Color32)Color.Lerp(new Color(.16f, .15f, .26f, .80f), new Color(accent.r, accent.g, accent.b, .80f), .30f);
+        var edge = (Color32)new Color(Mathf.Lerp(accent.r, 1f, .25f), Mathf.Lerp(accent.g, 1f, .25f), Mathf.Lerp(accent.b, 1f, .25f), 1f);
+        var glow = (Color32)new Color(accent.r, accent.g, accent.b, .22f);
+        var grid = new Color32(255, 255, 255, 16);
+        int cell = Mathf.Max(12, Mathf.Max(width, height) / 18);
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
             int i = y * width + x;
-            if (!walkable[i]) continue;
+            if (!walkable[i])
+            {
+                bool near = false;
+                for (int dy = -2; dy <= 2 && !near; dy++)
+                for (int dx = -2; dx <= 2 && !near; dx++)
+                {
+                    int nx = x + dx, ny = y + dy;
+                    near = nx >= 0 && ny >= 0 && nx < width && ny < height && walkable[ny * width + nx];
+                }
+                if (near) pixels[i] = glow;
+                else if (x % cell == 0 || y % cell == 0) pixels[i] = grid;
+                continue;
+            }
             bool border = x == 0 || y == 0 || x == width - 1 || y == height - 1 ||
                           !walkable[i - 1] || !walkable[i + 1] || !walkable[i - width] || !walkable[i + width];
             pixels[i] = border ? edge : fill;
@@ -412,6 +438,37 @@ public sealed class WorldMapOverlay : MonoBehaviour
         new Vector2(Mathf.Clamp01((world.x - worldMin.x) / worldSize.x), Mathf.Clamp01((world.z - worldMin.y) / worldSize.y));
 
     private static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+    /// <summary>Exhibits a step apart drew their numbers on top of each other: push close pins apart a little.</summary>
+    private void SpreadMarkers()
+    {
+        Canvas.ForceUpdateCanvases();
+        Vector2 size = plan.rect.size;
+        if (size.x < 10f || size.y < 10f || markers.Count < 2) return;
+        const float gap = 40f;
+        var points = new Vector2[markers.Count];
+        for (int i = 0; i < points.Length; i++) points[i] = Vector2.Scale(((RectTransform)markers[i].transform).anchorMin, size);
+        for (int pass = 0; pass < 10; pass++)
+        {
+            bool moved = false;
+            for (int i = 0; i < points.Length; i++)
+            for (int j = i + 1; j < points.Length; j++)
+            {
+                Vector2 apart = points[j] - points[i];
+                float distance = apart.magnitude;
+                if (distance >= gap) continue;
+                Vector2 direction = distance > .01f ? apart / distance : new Vector2(1f, 0f);
+                Vector2 push = direction * ((gap - distance) * .5f);
+                points[i] -= push; points[j] += push; moved = true;
+            }
+            if (!moved) break;
+        }
+        for (int i = 0; i < points.Length; i++)
+        {
+            var at = new Vector2(Mathf.Clamp01(points[i].x / size.x), Mathf.Clamp01(points[i].y / size.y));
+            Anchor((RectTransform)markers[i].transform, at);
+        }
+    }
 
     private static void Anchor(RectTransform rect, Vector2 at)
     {

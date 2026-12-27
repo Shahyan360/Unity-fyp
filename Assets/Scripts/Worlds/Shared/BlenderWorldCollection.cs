@@ -38,6 +38,7 @@ public sealed class BlenderWorldCollection : MonoBehaviour
         if (prefab == null) { Debug.LogWarning("Blender collection prefab missing: " + resource); yield break; }
         GameObject prop = Instantiate(prefab, candidate, Quaternion.LookRotation(-forward), transform);
         prop.name = label;
+        if (resource == "EspressoStation") ModelBranding.ScrubEspresso(prop);
         var metadata=prop.AddComponent<ObjectMetadata>();
         metadata.objectName=label; metadata.displayName=label; metadata.description=description; metadata.descriptionSummary=description;
         metadata.category="Interactive exhibit"; metadata.scenario=ScenarioRuntimeManager.GetScenarioForScene(sceneName);
@@ -56,7 +57,7 @@ public sealed class BlenderWorldCollection : MonoBehaviour
         var metadata=model.AddComponent<ObjectMetadata>(); metadata.displayName="Solar System";metadata.objectName="Solar System";
         metadata.scenario="classroom";metadata.category="Astronomy model";metadata.isInteractable=true;
         metadata.description="A modern orrery: the Sun and eight planets, with deliberately compressed sizes and distances. Earth is third from the Sun. The rods and rings are model mechanisms, not physical tracks in space.";
-        metadata.descriptionSummary=metadata.description;metadata.interactionHint="Ask Professor Theo how the Solar System works";
+        metadata.descriptionSummary=metadata.description;metadata.interactionHint="Ask Professor Hassan how the Solar System works";
         return true;
     }
 }

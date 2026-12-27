@@ -63,7 +63,7 @@ public sealed class GeminiLiveConversation:MonoBehaviour
     public string VoiceName {get;private set;}="";
     public string LastReply {get;private set;}="";
     public int Replies {get;private set;}
-    public string ActiveSpeakerName=>Partner!=null?Partner.GetDisplayName():FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName??"Kai";
+    public string ActiveSpeakerName=>Partner!=null?Partner.GetDisplayName():FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName??"Guide";
     public Transform ActiveSpeakerTransform=>ActiveActor()?.transform;
     public bool Selected {get;private set;}
     public bool VoiceOnly { get; private set; }

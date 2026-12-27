@@ -111,9 +111,9 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             BuildWorldHud(scene.name);
             EnrichSceneObjects(scene.name);
             WorldCharacterCrowds.Ensure(scene.name);
-            if(scene.name=="Cafestore")CafeVisualFinishing.Install();
+            if(scene.name=="Cafestore"){CafeVisualFinishing.Install();WorldSurroundings.BuildCafeStreet();}
             if (scene.name == "HistoricalPlace") RomanCityVisualUpgrade.Install();
-            if (scene.name == "Classroom") ClassroomLearningExhibit.Ensure();
+            if (scene.name == "Classroom") { ClassroomLearningExhibit.Ensure(); WorldSurroundings.DecorateClassroom(); }
             if (scene.name == "HistoricalPlace" || scene.name == "Classroom") EnsureWorldMovement(scene.name);
             if (scene.name == "Classroom") ConsumePendingExhibit("classroom");
             WorldPresentationQuality.Ensure(scene.name);
@@ -221,7 +221,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
 
         Image topBar = CreateImage(root, "AtriumTopBar", new Color(0.035f, 0.07f, 0.13f, 0.91f), true);
         Rect(topBar.rectTransform, new Vector2(0.025f, 0.925f), new Vector2(0.975f, 0.985f), Vector2.zero, Vector2.zero);
-        CreateText(topBar.transform, "Brand", "LUMEN   /   A LITTLE WORLD OF BIG IDEAS", 19, new Color(0.74f, 0.94f, 0.91f), FontStyles.Bold,
+        CreateText(topBar.transform, "Brand", "EMBODIED AI   /   A LITTLE WORLD OF BIG IDEAS", 19, new Color(0.74f, 0.94f, 0.91f), FontStyles.Bold,
             new Vector2(0.025f, 0.10f), new Vector2(0.48f, 0.90f), TextAlignmentOptions.Left);
         CreateText(topBar.transform, "LocalBadge", "M / MICROPHONE", 13, new Color(0.47f, 0.78f, 0.75f), FontStyles.Bold,
             new Vector2(0.81f, 0.10f), new Vector2(0.975f, 0.90f), TextAlignmentOptions.Right);
@@ -234,7 +234,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             new Vector2(0.045f, 0.80f), new Vector2(0.95f, 0.98f), TextAlignmentOptions.Left);
         CreateText(guidePanel.transform, "GuidePromptIdeas", "Type or speak · PgUp/PgDn scrolls", 14, new Color(0.67f, 0.79f, 0.84f), FontStyles.Normal,
             new Vector2(0.045f, 0.66f), new Vector2(0.95f, 0.80f), TextAlignmentOptions.Left);
-        targetText = CreateText(guidePanel.transform, "GuideConversation", "Welcome. Choose a world, or ask Kai where to begin.", 15, new Color(0.84f, 0.91f, 0.90f), FontStyles.Normal,
+        targetText = CreateText(guidePanel.transform, "GuideConversation", "Welcome. Choose a world, or ask Adam where to begin.", 15, new Color(0.84f, 0.91f, 0.90f), FontStyles.Normal,
             new Vector2(0.045f, 0.30f), new Vector2(0.95f, 0.60f), TextAlignmentOptions.Left);
         var homeViewport=new GameObject("Home transcript viewport",typeof(RectTransform),typeof(Image),typeof(RectMask2D),typeof(ScrollRect));
         homeViewport.transform.SetParent(guidePanel.transform,false);
@@ -272,8 +272,11 @@ public sealed class WorldExperienceDirector : MonoBehaviour
             Vector2.zero, Vector2.one, true);
         LumenUiStyle.FitToContent(revealWorlds, 20f, 10f, 170f);
         TMP_Text worldsHint = CreateText(worldsRow, "WorldsHint", "Walk to a portal or pick a destination.", 15,
-            new Color(0.74f, 0.85f, 0.89f), FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineLeft);
+            Color.white, FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineLeft);
         worldsHint.textWrappingMode = TextWrappingModes.NoWrap;
+        // It sits on the bright sunset sky: a soft dark edge keeps it readable.
+        worldsHint.outlineWidth = 0.2f;
+        worldsHint.outlineColor = new Color32(40, 22, 60, 190);
 
         // The picker hangs just below that group; HomeScenarioPanel keeps it there as text sizes change.
         scenarioPanel = canvas.gameObject.AddComponent<HomeScenarioPanel>();
@@ -425,8 +428,8 @@ public sealed class WorldExperienceDirector : MonoBehaviour
 
         ObjectMetadata metadata = guide.GetComponent<ObjectMetadata>();
         if (metadata == null) metadata = guide.AddComponent<ObjectMetadata>();
-        metadata.displayName = "Lumen, your guide";
-        metadata.objectName = "Lumen, your guide";
+        metadata.displayName = "Adam, your guide";
+        metadata.objectName = "Adam, your guide";
         metadata.category = "AI companion";
         metadata.descriptionSummary = "Your moving 3D guide. Ask for directions, explanations, or a friendly conversation.";
         metadata.description = metadata.descriptionSummary;
@@ -715,7 +718,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         if (responseHandler == null) responseHandler = services.AddComponent<AgentResponseHandler>();
 
         Color accent = LumenUiStyle.CurrentAccent;
-        Image panel = CreateImage(root, "LocalGuideChat", new Color(LumenUiStyle.Glass.r, LumenUiStyle.Glass.g, LumenUiStyle.Glass.b, .94f), true);
+        Image panel = CreateImage(root, "LocalGuideChat", new Color(LumenUiStyle.Glass.r, LumenUiStyle.Glass.g, LumenUiStyle.Glass.b, .985f), true);
         // Right column, clear of the top-right buttons and the picture pill beneath them.
         Rect(panel.rectTransform, new Vector2(0.53f, 0.125f), new Vector2(0.982f, 0.85f), Vector2.zero, Vector2.zero);
         TMP_Text chatEyebrow = CreateText(panel.transform, "ChatEyebrow", "YOUR COMPANION", 12, accent, FontStyles.Bold,
@@ -859,6 +862,13 @@ public sealed class WorldExperienceDirector : MonoBehaviour
 
     private static bool IsConversationTarget(ObjectMetadata target) => target != null
         && (target.category == "Person" || target.category == "AI companion");
+
+    /// <summary>Closes the world chat panel, if one is open (used when a drawer takes the screen).</summary>
+    public static void CloseWorldChat()
+    {
+        var director = FindAnyObjectByType<WorldExperienceDirector>();
+        if (director != null && director.worldChatPanel != null && director.worldChatPanel.activeSelf) director.SetWorldChatOpen(false);
+    }
 
     private void SetWorldChatOpen(bool open)
     {

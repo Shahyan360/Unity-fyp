@@ -113,6 +113,7 @@ public sealed class LumenPlayerVerification : MonoBehaviour
             front.ShowMenu();
             GameObject.Find("Navigate Settings")?.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             Check(GameObject.Find("VisitSettings") != null, "Opening settings still uses the shared visit preferences");
+            yield return Capture("01e-settings", .35f);
             front.ShowMenu();
         }
         yield return Capture("01d-opening-world",.5f,true);
@@ -133,6 +134,13 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return Capture("03-arena");
         SetView(new Vector3(18,1.8f,-1), Quaternion.Euler(0,-22,0));
         yield return Capture("04-market");
+        var romeMap = FindAnyObjectByType<WorldMapOverlay>();
+        if (romeMap != null)
+        {
+            romeMap.Open();
+            yield return Capture("04b-rome-map",.6f);
+            romeMap.Close();
+        }
 
         ScenarioTransitionService.LoadScenario("museum");
         yield return WaitScene("Classroom","museum");
@@ -151,6 +159,13 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return Capture("07-paintings");
         SetView(new Vector3(54,1.8f,89), Quaternion.identity);
         yield return Capture("08-history-bust");
+        // Review views of the wing walls: specimen cases, the gallery's south wall, the history wing.
+        SetView(new Vector3(32,1.6f,58), Quaternion.Euler(4,235,0));
+        yield return Capture("08b-specimen-cases",.4f,true);
+        SetView(new Vector3(87,1.7f,60), Quaternion.Euler(2,180,0));
+        yield return Capture("08c-gallery-south",.4f,true);
+        SetView(new Vector3(62,1.7f,84), Quaternion.Euler(2,270,0));
+        yield return Capture("08d-history-west",.4f,true);
         var guide = FindAnyObjectByType<ScenarioCharacterIdentity>();
         if (guide != null)
         {
@@ -219,6 +234,27 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         Check(FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName == "Maya", "Cafe default guide is Maya");
         yield return CheckLocalReply("cafe", "How do I order a coffee politely?");
         yield return CheckTalkPrompt();
+        // Review views: the street around the café, and the practice and settings panels.
+        SetView(new Vector3(2.5f,1.7f,-9f), Quaternion.Euler(2,180,0));
+        yield return Capture("10c-cafe-street",.5f,true);
+        SetView(new Vector3(-6f,1.7f,-12f), Quaternion.Euler(2,135,0));
+        yield return Capture("10d-cafe-street-side",.5f,true);
+        var practiceOpen = GameObject.Find("Optional practice")?.GetComponent<UnityEngine.UI.Button>();
+        Check(practiceOpen != null, "Practice button exists in the café");
+        if (practiceOpen != null)
+        {
+            practiceOpen.onClick.Invoke();
+            yield return Capture("10e-practice-panel",.35f);
+            practiceOpen.onClick.Invoke();
+        }
+        var settingsOpen = GameObject.Find("HudTopLeft")?.GetComponentsInChildren<UnityEngine.UI.Button>().FirstOrDefault(b=>b.name=="VisitButton Settings");
+        if (settingsOpen != null)
+        {
+            settingsOpen.onClick.Invoke();
+            yield return Capture("10f-world-settings",.35f);
+            Check(GameObject.Find("LocalGuideChat") == null, "World settings closes the overlapping chat panel");
+            settingsOpen.onClick.Invoke();
+        }
         ScenarioTransitionService.LoadScenario("classroom");
         yield return WaitScene("Classroom","classroom");
         Check(ClassroomLearningExhibit.ShowModel("Solar System"), "Science Solar System exhibit opens");
@@ -261,11 +297,14 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         if (reply == null) yield break;
         var speech = FindAnyObjectByType<SpeechOutputController>();
         var identity = FindAnyObjectByType<ScenarioCharacterIdentity>();
+        float speakStarted = Time.realtimeSinceStartup;
         speech.SpeakAs(reply.response, identity.VoiceName, identity.DisplayName, identity.GetComponent<AgentAnimator>());
         float until = Time.realtimeSinceStartup + 15;
         while (!speech.IsSpeaking && Time.realtimeSinceStartup < until) yield return null;
+        // Reported, not judged: the delay between the reply text and the first sound.
+        float voiceDelay = Time.realtimeSinceStartup - speakStarted;
         Check(speech.IsSpeaking && (speech.LastSpeechEngine == "piper" || speech.LastSpeechEngine == "kokoro" || speech.LastSpeechEngine == "windows"),
-            world + " answer plays through a local voice: " + speech.LastSpeechEngine);
+            world + " answer plays through a local voice: " + speech.LastSpeechEngine + " (first sound after " + voiceDelay.ToString("F2") + "s)");
         yield return new WaitForSecondsRealtime(.35f);
         speech.CancelSpeech();
         yield return null;

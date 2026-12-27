@@ -38,7 +38,14 @@ public sealed class ConversationImagePanel : MonoBehaviour
     public bool HasImage=>texture!=null;
     public int ImagesShown {get;private set;}
     public bool RequestedForTurn {get;private set;}
-    public bool CanShowForQuestion=>!string.IsNullOrWhiteSpace(question)&&!SuppressesVisual(question)&&PlayerPrefs.GetInt("Lumen.VisualAids",1)!=0&&(automaticImages||RequestsVisual(question));
+    /// <summary>0 = never, 1 = only when the visitor asks for a picture (default), 2 = with every answer.</summary>
+    public static int PictureMode=>LumenPreferences.GetInt("Lumen.VisualAids",1)==0?0:LumenPreferences.GetInt("Lumen.PicturesAlways",0)!=0?2:1;
+    public static void SetPictureMode(int mode)
+    {
+        LumenPreferences.SetInt("Lumen.VisualAids",mode==0?0:1);LumenPreferences.SetInt("Lumen.PicturesAlways",mode==2?1:0);LumenPreferences.Save();
+    }
+    public static string PictureModeLabel=>PictureMode==0?"off":PictureMode==2?"always":"when I ask";
+    public bool CanShowForQuestion=>!string.IsNullOrWhiteSpace(question)&&!SuppressesVisual(question)&&PictureMode!=0&&((automaticImages&&PictureMode==2)||RequestsVisual(question));
     public static bool SuppressesVisual(string text)=>System.Text.RegularExpressions.Regex.IsMatch(text??"",@"(?i)\b(verbal(?:ly)?[ -]only|words?[ -]only|without (?:any )?(?:images?|pictures?|visuals?)|no (?:more )?(?:images?|pictures?|photos?|visuals?))\b|\b(don'?t|do not|stop)\s+(show|showing|display|displaying|need|want)\b");
 
     public static bool RequestsVisual(string text)
@@ -105,8 +112,9 @@ public sealed class ConversationImagePanel : MonoBehaviour
     public void BeginQuestion(string text,bool automatic=true)
     {
         EnsureUi();DockBesideSpeaker();question=text??"";automaticImages=automatic;RequestedForTurn=false;
-        if(SuppressesVisual(question)){PlayerPrefs.SetInt("Lumen.VisualAids",0);PlayerPrefs.Save();}
-        else if(RequestsVisual(question)){PlayerPrefs.SetInt("Lumen.VisualAids",1);PlayerPrefs.Save();}
+        // "No pictures" turns pictures off; an explicit request turns them back on to "when I ask".
+        if(SuppressesVisual(question))SetPictureMode(0);
+        else if(RequestsVisual(question)&&PictureMode==0)SetPictureMode(1);
         CancelSearch();ClearImage();current=null;State="Choosing topic";
         title.text="A picture for your question";status.text="Choosing a relevant image…";credits.text="Your explanation will continue while the image loads.";
         if(!CanShowForQuestion){State="Idle";status.text="Ask for a picture or visual explanation when you need one.";credits.text="Images in the café are optional.";}
@@ -115,7 +123,7 @@ public sealed class ConversationImagePanel : MonoBehaviour
     public void UpdateQuestion(string text)
     {
         question=text??"";
-        if(SuppressesVisual(question)){PlayerPrefs.SetInt("Lumen.VisualAids",0);PlayerPrefs.Save();CancelSearch();if(panel!=null)panel.SetActive(false);}
+        if(SuppressesVisual(question)){SetPictureMode(0);CancelSearch();if(panel!=null)panel.SetActive(false);}
     }
     public void RequestImage(string query,string backendUrl)
     {

@@ -129,7 +129,7 @@ public sealed class SpeechInputController:MonoBehaviour
         if (statusText != null && Time.unscaledTime >= nextCheck)
         {
             nextCheck = Time.unscaledTime + .15f;
-            statusText.text = PillText(listening, listening ? "Listening · click to send" : "Mic off · click to speak");
+            statusText.text = PillText(listening, listening ? "Listening · click to send" : "Click to talk");
         }
 #else
         if(listening && Time.unscaledTime>=listenUntil)
@@ -176,7 +176,7 @@ public sealed class SpeechInputController:MonoBehaviour
         if(statusText!=null&&Time.unscaledTime>=nextCheck)
         {
             nextCheck=Time.unscaledTime+.15f;
-            statusText.text=PillText(listening||forced,listening||forced?(state=="Hearing you"?"Hearing you…":state=="Understanding your words"?"Understanding…":"Listening · M to stop"):"Mic off · press M or hold V");
+            statusText.text=PillText(listening||forced,listening||forced?(state=="Hearing you"?"Hearing you…":state=="Understanding your words"?"Understanding…":"Listening… press M to stop"):"Press <b>M</b> to talk  ·  hold <b>V</b>");
         }
 #endif
     }
@@ -270,7 +270,7 @@ public sealed class SpeechInputController:MonoBehaviour
         if(!forced&&output!=null&&output.WasRecentlySpeaking)
         {
             if(LooksLikeEcho(text,output.RecentSpokenText))return false;
-            bool addressed=Regex.IsMatch(text.ToLowerInvariant(),@"\b(?:kai|orion|theo|maya|lucius|aurelius|you|i|we|stop|wait|go|come|follow|why|how|what|where|when|yes|no|actually|but)\b");
+            bool addressed=Regex.IsMatch(text.ToLowerInvariant(),@"\b(?:adam|omar|hassan|maya|lucius|aurelius|you|i|we|stop|wait|go|come|follow|why|how|what|where|when|yes|no|actually|but)\b");
             var topic=new HashSet<string>();foreach(Match m in Regex.Matches(output.RecentSpokenText.ToLowerInvariant(),@"[a-z]{4,}"))topic.Add(m.Value);
             foreach(Match m in Regex.Matches(text.ToLowerInvariant(),@"[a-z]{4,}"))if(topic.Contains(m.Value))addressed=true;
             if(!addressed)return false;
@@ -302,9 +302,9 @@ public sealed class SpeechInputController:MonoBehaviour
         statusDot=LumenUiStyle.Dot(button.transform,"Microphone dot",LumenUiStyle.Mute,Vector2.zero,Vector2.one);
         var label=new GameObject("Microphone status",typeof(RectTransform),typeof(TextMeshProUGUI));label.transform.SetParent(button.transform,false);
         statusText=label.GetComponent<TextMeshProUGUI>();statusText.font=LumenUiStyle.Font;
-        statusText.fontSize=14;statusText.alignment=TextAlignmentOptions.MidlineLeft;statusText.raycastTarget=false;statusText.text="Mic off · press M or hold V";
+        statusText.fontSize=13;statusText.alignment=TextAlignmentOptions.MidlineLeft;statusText.raycastTarget=false;statusText.richText=true;statusText.color=new Color(.92f,.90f,1f,.92f);statusText.text="Press <b>M</b> to talk  ·  hold <b>V</b>";
         LumenUiStyle.StyleButton(button.GetComponent<Button>(),false,null,12f,LumenUiStyle.Chip);
-        LumenUiStyle.FitToContent(button.GetComponent<Button>(),16f,10f,0f,8f);
+        LumenUiStyle.FitToContent(button.GetComponent<Button>(),14f,7f,0f,8f);
     }
     private void OnDisable(){if(Instance==this)StopMicrophone();}
     private void OnDestroy(){if(Instance!=this)return;StopMicrophone();if(statusCanvas!=null)Destroy(statusCanvas);Instance=null;}

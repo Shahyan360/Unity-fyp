@@ -17,6 +17,9 @@ public class AgentCompanionController : MonoBehaviour
     private float holdAtRequestedTargetUntil;
     private float conversationUntil;
     private bool voiceHold,holdAfterVoiceArrival;
+    private bool motionConfigured,followTargetValid;
+    private Vector3 followTarget,lastTargetPlayerPosition,lastPlayerSample,playerVelocity,lastProgressPosition;
+    private float stuckFor,nextProgressCheck;
     public void SetVoiceFollow(bool follow)
     {
         voiceHold=!follow;holdAfterVoiceArrival=false;navigatingToRequestedTarget=false;conversationUntil=0;holdAtRequestedTargetUntil=0;
@@ -29,7 +32,7 @@ public class AgentCompanionController : MonoBehaviour
         var path=new NavMeshPath();
         if(!agent.CalculatePath(hit.position,path)||path.status!=NavMeshPathStatus.PathComplete)return false;
         voiceHold=false;conversationUntil=0;holdAtRequestedTargetUntil=0;requestedLookTarget=null;
-        agent.isStopped=false;agent.updateRotation=true;agent.stoppingDistance=arrivalDistance;
+        agent.isStopped=false;agent.stoppingDistance=arrivalDistance;stuckFor=0f;
         if(!agent.SetPath(path))return false;
         navigatingToRequestedTarget=true;holdAfterVoiceArrival=true;return true;
     }
@@ -57,7 +60,7 @@ public class AgentCompanionController : MonoBehaviour
         // the baked floor and recover scene-authored spawn points that landed
         // just outside the NavMesh after a scene transition.
         agent.updatePosition = true;
-        agent.updateRotation = true;
+        agent.updateRotation = false;
         agent.updateUpAxis = true;
         agent.baseOffset = 0f;
         RecoverToNavMesh();
@@ -78,25 +81,33 @@ public class AgentCompanionController : MonoBehaviour
         if (player == null)
         {
             GameObject playerObject = GameObject.Find("Player") ?? GameObject.Find("WorldExplorer") ?? GameObject.Find("Cafe_Player");
-            if (playerObject != null) player = playerObject.transform;
+            if (playerObject != null) { player = playerObject.transform; lastPlayerSample = player.position; }
         }
-        if(voiceHold){agent.isStopped=true;return;}
+        ConfigureMotion();
+        TrackPlayerVelocity();
+        if(voiceHold){agent.isStopped=true;FacePlayer(3f);return;}
         if (player != null && Time.time < conversationUntil && !navigatingToRequestedTarget)
         {
             agent.isStopped = true;
-            agent.updateRotation = false;
-            Vector3 direction = player.position - transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude > .1f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-Time.deltaTime * 5f));
+            FacePlayer(5f);
             return;
         }
-        agent.updateRotation = true;
-        if (player == null || Time.time < nextRepath) return;
+        if (player == null) return;
 
         if (navigatingToRequestedTarget)
         {
-            if (agent.pathPending || agent.remainingDistance > agent.stoppingDistance + 0.2f) return;
+            float toGoal = agent.pathPending ? 99f : agent.remainingDistance;
+            agent.speed = Mathf.MoveTowards(agent.speed, toGoal > 8f ? 3.1f : 1.75f, Time.deltaTime * 2.5f);
+            FaceTravel();
+            if (UpdateStuck(toGoal) >= 3f)
+            {
+                // The route is blocked by a prop or a narrow gap. Arrive rather
+                // than leave the guide pacing against an obstacle.
+                agent.Warp(agent.destination);
+                stuckFor = 0f;
+                toGoal = 0f;
+            }
+            if (agent.pathPending || toGoal > agent.stoppingDistance + 0.2f) return;
             navigatingToRequestedTarget = false;
             if(holdAfterVoiceArrival){voiceHold=true;holdAfterVoiceArrival=false;}
             // Stay with the exhibit long enough for the response, gesture and
@@ -109,27 +120,155 @@ public class AgentCompanionController : MonoBehaviour
         if (Time.time < holdAtRequestedTargetUntil)
         {
             agent.isStopped = true;
-            agent.ResetPath();
+            if (agent.hasPath) agent.ResetPath();
             return;
         }
+        Follow();
+    }
 
-        // Stay just ahead and to the player's right so the guide reads as a
-        // companion leading the exploration rather than a camera-following tail.
-        Vector3 desired = player.position + player.forward * followDistance + player.right * sideOffset;
-        desired.y = player.position.y;
-        if (Vector3.Distance(transform.position, desired) > 1.15f
-            && NavMesh.SamplePosition(desired, out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
+    // Companion following: pick a place just ahead of and beside the visitor,
+    // and only pick a new one when the visitor actually moves. Turning on the
+    // spot never makes the guide orbit, and small movements do not make it
+    // shuffle back and forth.
+    private void Follow()
+    {
+        Vector3 planar = player.position - transform.position;
+        planar.y = 0f;
+        float distance = planar.magnitude;
+        if (distance > 22f || (stuckFor >= 3f && distance > 5f)) { WarpBesideVisitor(); return; }
+
+        bool visitorMoved = (player.position - lastTargetPlayerPosition).sqrMagnitude > 0.36f;
+        if ((!followTargetValid || visitorMoved) && Time.time >= nextRepath)
         {
-            agent.isStopped = false;
-            agent.SetDestination(hit.position);
+            followTargetValid = TryFollowPoint(out followTarget);
+            lastTargetPlayerPosition = player.position;
+            nextRepath = Time.time + Mathf.Max(0.25f, repathInterval * 0.6f);
+            if (followTargetValid && (followTarget - transform.position).sqrMagnitude > 1.1f * 1.1f)
+            {
+                agent.isStopped = false;
+                agent.stoppingDistance = 0.35f;
+                agent.SetDestination(followTarget);
+            }
         }
-        else if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + .15f)
+
+        float toTarget = followTargetValid ? Vector3.Distance(transform.position, followTarget) : 0f;
+        bool moving = agent.hasPath && !agent.isStopped && (agent.pathPending || agent.remainingDistance > agent.stoppingDistance + 0.1f);
+        if (!moving)
         {
-            Vector3 toVisitor = player.position - transform.position;
-            toVisitor.y = 0f;
-            if (toVisitor.sqrMagnitude > .1f) transform.rotation = Quaternion.LookRotation(toVisitor);
+            if (agent.hasPath && !agent.pathPending) agent.ResetPath();
+            stuckFor = 0f;
+            FacePlayer(distance < 7f ? 4f : 0f);
+            return;
         }
-        nextRepath = Time.time + Mathf.Max(0.25f, repathInterval);
+        // Walk calmly near the visitor and jog only to catch up.
+        float wanted = Mathf.Clamp(1.45f + (toTarget - 1.5f) * 0.55f, 1.45f, 4.6f);
+        if (playerVelocity.magnitude > 2.5f && toTarget > 2f) wanted = Mathf.Max(wanted, Mathf.Min(4.6f, playerVelocity.magnitude + 0.6f));
+        agent.speed = Mathf.MoveTowards(agent.speed, wanted, Time.deltaTime * 3f);
+        FaceTravel();
+        if (UpdateStuck(agent.remainingDistance) >= 1.5f && stuckFor < 3f && Time.time >= nextRepath)
+        {
+            // Try a different side of the visitor before giving up on the route.
+            sideOffset = -sideOffset;
+            followTargetValid = false;
+            nextRepath = Time.time + 0.4f;
+        }
+    }
+
+    private bool TryFollowPoint(out Vector3 point)
+    {
+        Vector3 forward = player.forward; forward.y = 0f;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+        forward.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        Vector3 lead = Vector3.ClampMagnitude(playerVelocity, 4f) * 0.35f;
+        Vector3[] candidates =
+        {
+            player.position + forward * followDistance - right * sideOffset * 1.6f + lead,
+            player.position + forward * followDistance + right * sideOffset * 1.6f + lead,
+            player.position + forward * 1.2f - right * sideOffset * 1.8f,
+            player.position - forward * 1.4f - right * sideOffset * 1.4f,
+        };
+        foreach (Vector3 candidate in candidates)
+        {
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 1.8f, agent.areaMask)) continue;
+            if (Mathf.Abs(hit.position.y - player.position.y) > 1.6f) continue;
+            point = hit.position;
+            return true;
+        }
+        point = transform.position;
+        return false;
+    }
+
+    private void WarpBesideVisitor()
+    {
+        Vector3 forward = player.forward; forward.y = 0f;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+        forward.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        foreach (Vector3 candidate in new[] { player.position - forward * 2.2f + right * 1.2f, player.position - forward * 2.2f - right * 1.2f, player.position + right * 1.6f, player.position - right * 1.6f })
+        {
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 1.5f, agent.areaMask)) continue;
+            agent.Warp(hit.position);
+            transform.rotation = Quaternion.LookRotation(forward);
+            stuckFor = 0f;
+            followTargetValid = false;
+            return;
+        }
+    }
+
+    private void ConfigureMotion()
+    {
+        if (motionConfigured) return;
+        motionConfigured = true;
+        agent.updateRotation = false;
+        agent.acceleration = 9f;
+        agent.angularSpeed = 720f;
+        agent.autoBraking = true;
+        agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedQualityObstacleAvoidance;
+        agent.speed = 1.6f;
+    }
+
+    private void TrackPlayerVelocity()
+    {
+        if (player == null || Time.deltaTime <= 0.0001f) return;
+        Vector3 step = (player.position - lastPlayerSample) / Time.deltaTime;
+        step.y = 0f;
+        if (step.sqrMagnitude > 100f) step = Vector3.zero; // teleport, not walking
+        playerVelocity = Vector3.Lerp(playerVelocity, step, 1f - Mathf.Exp(-Time.deltaTime * 6f));
+        lastPlayerSample = player.position;
+    }
+
+    private float UpdateStuck(float remaining)
+    {
+        if (Time.time < nextProgressCheck) return stuckFor;
+        nextProgressCheck = Time.time + 0.5f;
+        bool shouldMove = agent.hasPath && !agent.isStopped && !agent.pathPending && remaining > agent.stoppingDistance + 0.5f;
+        float travelled = Vector3.Distance(transform.position, lastProgressPosition);
+        lastProgressPosition = transform.position;
+        stuckFor = shouldMove && travelled < 0.15f ? stuckFor + 0.5f : 0f;
+        return stuckFor;
+    }
+
+    // Turn to face where the guide is actually walking, quickly enough that
+    // it never slides sideways or backwards through a corner.
+    private void FaceTravel()
+    {
+        Vector3 travel = agent.velocity.sqrMagnitude > 0.04f ? agent.velocity : agent.desiredVelocity;
+        travel.y = 0f;
+        if (travel.sqrMagnitude < 0.04f) return;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(travel), 1f - Mathf.Exp(-Time.deltaTime * 9f));
+    }
+
+    private void FacePlayer(float rate)
+    {
+        if (player == null || rate <= 0f) return;
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < .25f) return;
+        Quaternion goal = Quaternion.LookRotation(direction);
+        // Leave small angles alone so the idle guide does not twitch.
+        if (Quaternion.Angle(transform.rotation, goal) < 12f) return;
+        transform.rotation = Quaternion.Slerp(transform.rotation, goal, 1f - Mathf.Exp(-Time.deltaTime * rate));
     }
 
     private bool RecoverToNavMesh()
@@ -200,6 +339,7 @@ public class AgentCompanionController : MonoBehaviour
                 agent.isStopped = false;
                 requestedLookTarget = item.transform;
                 holdAtRequestedTargetUntil = 0f;
+                stuckFor = 0f;
                 if (!agent.SetDestination(hit.position)) return false;
                 navigatingToRequestedTarget = true;
                 nextRepath = Time.time + repathInterval;
@@ -216,5 +356,6 @@ public class AgentCompanionController : MonoBehaviour
         direction.y = 0f;
         if (direction.sqrMagnitude > 0.05f) transform.rotation = Quaternion.LookRotation(direction);
         requestedLookTarget = null;
+        followTargetValid = false;
     }
 }

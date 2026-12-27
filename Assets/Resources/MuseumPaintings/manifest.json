@@ -7,7 +7,9 @@
     "source": "https://www.metmuseum.org/art/collection/search/436535",
     "image": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
     "license": "Public Domain / Met Open Access",
-    "file": "Met436535.jpg"
+    "file": "Met436535.jpg",
+    "width": 2048,
+    "height": 1628
   },
   {
     "id": 436105,
@@ -17,7 +19,9 @@
     "source": "https://www.metmuseum.org/art/collection/search/436105",
     "image": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-13139-001.jpg",
     "license": "Public Domain / Met Open Access",
-    "file": "Met436105.jpg"
+    "file": "Met436105.jpg",
+    "width": 2048,
+    "height": 1360
   },
   {
     "id": 11417,
@@ -27,6 +31,152 @@
     "source": "https://www.metmuseum.org/art/collection/search/11417",
     "image": "https://images.metmuseum.org/CRDImages/ad/web-large/DP215410.jpg",
     "license": "Public Domain / Met Open Access",
-    "file": "Met11417.jpg"
+    "file": "Met11417.jpg",
+    "width": 1936,
+    "height": 1132
+  },
+  {
+    "id": 436524,
+    "title": "Sunflowers",
+    "artist": "Vincent van Gogh",
+    "date": "1887",
+    "source": "https://www.metmuseum.org/art/collection/search/436524",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-41223-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met436524.jpg",
+    "width": 1600,
+    "height": 1128
+  },
+  {
+    "id": 435809,
+    "title": "The Harvesters",
+    "artist": "Pieter Bruegel the Elder",
+    "date": "1565",
+    "source": "https://www.metmuseum.org/art/collection/search/435809",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP119115.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met435809.jpg",
+    "width": 1600,
+    "height": 1176
+  },
+  {
+    "id": 437881,
+    "title": "Young Woman with a Water Pitcher",
+    "artist": "Johannes Vermeer",
+    "date": "ca. 1662",
+    "source": "https://www.metmuseum.org/art/collection/search/437881",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP353257.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met437881.jpg",
+    "width": 1420,
+    "height": 1600
+  },
+  {
+    "id": 436532,
+    "title": "Self-Portrait with a Straw Hat",
+    "artist": "Vincent van Gogh",
+    "date": "1887",
+    "source": "https://www.metmuseum.org/art/collection/search/436532",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DT1502_cropped2.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met436532.jpg",
+    "width": 1284,
+    "height": 1600
+  },
+  {
+    "id": 436528,
+    "title": "Irises",
+    "artist": "Vincent van Gogh",
+    "date": "1890",
+    "source": "https://www.metmuseum.org/art/collection/search/436528",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP346474.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met436528.jpg",
+    "width": 1600,
+    "height": 1268
+  },
+  {
+    "id": 435868,
+    "title": "The Card Players",
+    "artist": "Paul Cézanne",
+    "date": "1890–92",
+    "source": "https://www.metmuseum.org/art/collection/search/435868",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP231550.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met435868.jpg",
+    "width": 1600,
+    "height": 1272
+  },
+  {
+    "id": 437394,
+    "title": "Aristotle with a Bust of Homer",
+    "artist": "Rembrandt",
+    "date": "1653",
+    "source": "https://www.metmuseum.org/art/collection/search/437394",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-30758-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met437394.jpg",
+    "width": 1516,
+    "height": 1600
+  },
+  {
+    "id": 438817,
+    "title": "The Dance Class",
+    "artist": "Edgar Degas",
+    "date": "1874",
+    "source": "https://www.metmuseum.org/art/collection/search/438817",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-20101-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met438817.jpg",
+    "width": 1484,
+    "height": 1600
+  },
+  {
+    "id": 10497,
+    "title": "View from Mount Holyoke, Northampton, Massachusetts, after a Thunderstorm—The Oxbow",
+    "artist": "Thomas Cole",
+    "date": "1836",
+    "source": "https://www.metmuseum.org/art/collection/search/10497",
+    "image": "https://images.metmuseum.org/CRDImages/ad/original/DP-12550-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met10497.jpg",
+    "width": 1600,
+    "height": 1092
+  },
+  {
+    "id": 436947,
+    "title": "Boating",
+    "artist": "Edouard Manet",
+    "date": "1874",
+    "source": "https://www.metmuseum.org/art/collection/search/436947",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-25466-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met436947.jpg",
+    "width": 1600,
+    "height": 1220
+  },
+  {
+    "id": 437329,
+    "title": "The Abduction of the Sabine Women",
+    "artist": "Nicolas Poussin",
+    "date": "probably 1633–34",
+    "source": "https://www.metmuseum.org/art/collection/search/437329",
+    "image": "https://images.metmuseum.org/CRDImages/ep/original/DP-29324-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met437329.jpg",
+    "width": 1600,
+    "height": 1188
+  },
+  {
+    "id": 11122,
+    "title": "The Gulf Stream",
+    "artist": "Winslow Homer",
+    "date": "1899; reworked by 1906",
+    "source": "https://www.metmuseum.org/art/collection/search/11122",
+    "image": "https://images.metmuseum.org/CRDImages/ad/original/DP-20821-001.jpg",
+    "license": "Public Domain / Met Open Access",
+    "file": "Met11122.jpg",
+    "width": 1600,
+    "height": 984
   }
 ]

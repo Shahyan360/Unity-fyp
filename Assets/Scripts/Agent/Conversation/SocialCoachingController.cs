@@ -57,10 +57,31 @@ public class SocialCoachingController:MonoBehaviour
         }
         IsAdvancing=false;
     }
+    public static string TitleFor(string mode)=>mode=="interview"?"Job interview":mode=="presentation"?"Short talk":mode=="conversation"?"Meet someone new":"Practice";
+    public string Title=>TitleFor(ActiveMode!=""?ActiveMode:lastMode);
+    private string lastMode="",lastSpoken="";
     private void Apply(Result result)
     {
         ActiveMode=result.active?result.mode:"";CurrentPrompt=result.prompt??"";Turn=result.turn;
+        if(!string.IsNullOrWhiteSpace(result.mode))lastMode=result.mode;
         State=result.completed?"Completed":result.active?"Active":"Off";
+        // The guide says each role-play line aloud, after it has finished reacting
+        // to the visitor's last answer, so practice feels like a real exchange.
+        string line=CurrentPrompt;
+        if((result.active||result.completed)&&!string.IsNullOrWhiteSpace(line)&&line!=lastSpoken)
+        {lastSpoken=line;StartCoroutine(SayWhenQuiet(line,generation));}
+    }
+    private IEnumerator SayWhenQuiet(string line,int ticket)
+    {
+        var chat=FindAnyObjectByType<ChatUIManager>();var voice=FindAnyObjectByType<SpeechOutputController>();
+        float until=Time.unscaledTime+30f;
+        yield return new WaitForSecondsRealtime(.35f);
+        while(Time.unscaledTime<until&&((chat!=null&&chat.IsWaitingForResponse)||(voice!=null&&(voice.IsSpeechPending||voice.IsSpeaking))))yield return null;
+        if(ticket!=generation)yield break;
+        yield return new WaitForSecondsRealtime(.25f);
+        chat?.AddGuideLine(line);
+        FindAnyObjectByType<AgentResponseHandler>()?.SpeakIncremental(line);
+        chat?.FocusInput();
     }
     private IEnumerator Post(string path,string body,int ticket,Action<Result> done)
     {
@@ -78,7 +99,7 @@ public class SocialCoachingController:MonoBehaviour
     public void EndPractice()
     {
         generation++;active?.Abort();active=null;pending.Clear();seen.Clear();IsAdvancing=false;
-        string old=practiceSessionId;practiceSessionId=null;ActiveMode="";CurrentPrompt="";Turn=0;State="Off";
+        string old=practiceSessionId;practiceSessionId=null;ActiveMode="";CurrentPrompt="";Turn=0;State="Off";lastSpoken="";
         GeminiLiveConversation.Instance?.CancelReply();
         if(isActiveAndEnabled&&!string.IsNullOrWhiteSpace(old))StartCoroutine(EndRequest(old));
     }

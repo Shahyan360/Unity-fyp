@@ -13,6 +13,8 @@ public sealed class WorldVisitControls:MonoBehaviour
     public void ShowSettings()
     {
         drawer.SetActive(true);
+        // The chat panel sits beside the drawer and the two overlapped; close it.
+        WorldExperienceDirector.CloseWorldChat();
         ShowPage(preferences);
         LumenAccessibility.MenuOpen = true;
         Cursor.lockState = CursorLockMode.None;
@@ -45,7 +47,7 @@ public sealed class WorldVisitControls:MonoBehaviour
     {var owner=canvas.gameObject.AddComponent<WorldVisitControls>();owner.Build(canvas.transform,scene);LumenActivityPanel.Install(canvas);}
     private void Build(Transform root,string scene)
     {
-        string title=scene.StartsWith("Home")?"LUMEN · DISCOVER":scene=="HistoricalPlace"?"ANCIENT ROME":scene=="Cafestore"?"THE CAFÉ":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"MUSEUM":"CLASSROOM";
+        string title=scene.StartsWith("Home")?"DISCOVER":scene=="HistoricalPlace"?"ANCIENT ROME":scene=="Cafestore"?"THE CAFÉ":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"MUSEUM":"CLASSROOM";
         // Top left: the world's name and Settings, then the guide chip beside them, then the status line below.
         var column=LumenUiStyle.Group(root,"HudTopLeft",LumenUiStyle.Corner.TopLeft,true);
         var row=LumenUiStyle.Row(column,"HudTopLeftRow");
@@ -59,6 +61,10 @@ public sealed class WorldVisitControls:MonoBehaviour
         header.GetComponent<HorizontalLayoutGroup>().padding=new RectOffset(14,5,5,5);
         drawer=Panel(root,"VisitSettings",new Vector2(.018f,.075f),new Vector2(.59f,.915f));
         LumenUiStyle.Surface(drawer.GetComponent<Image>(),LumenUiStyle.GlassSolid,18f);
+        // An opaque surface: the drawer used to show the chat and labels through it.
+        var drawerImage=drawer.GetComponent<Image>();var surfaceColour=drawerImage.color;surfaceColour.a=1f;drawerImage.color=surfaceColour;
+        // Its own canvas, so the status pill and the objective card no longer draw over it.
+        LumenUiStyle.Raise(drawer);
         var drawerTitle=Label(drawer.transform,"Your preferences",new Vector2(.045f,.90f),new Vector2(.80f,.98f),22);drawerTitle.fontStyle=FontStyles.Bold;
         Button(drawer.transform,"Close",new Vector2(.81f,.905f),new Vector2(.96f,.975f)).onClick.AddListener(Close);
         preferences = Page(drawer.transform,"Preferences");
@@ -91,7 +97,7 @@ public sealed class WorldVisitControls:MonoBehaviour
             voice.GetComponentInChildren<TMP_Text>().text=VoiceLabel();
         });
         var visual=Button(preferences.transform,VisualLabel(),new Vector2(.51f,.46f),new Vector2(.95f,.54f));
-        visual.onClick.AddListener(()=>{bool on=LumenPreferences.GetInt("Lumen.VisualAids",1)==0;LumenPreferences.SetInt("Lumen.VisualAids",on?1:0);LumenPreferences.Save();if(!on)GeminiLiveConversation.Instance?.Images?.ResetConversation();visual.GetComponentInChildren<TMP_Text>().text=VisualLabel();});
+        visual.onClick.AddListener(()=>{int mode=ConversationImagePanel.PictureMode;ConversationImagePanel.SetPictureMode(mode==1?2:mode==2?0:1);if(ConversationImagePanel.PictureMode==0)GeminiLiveConversation.Instance?.Images?.ResetConversation();visual.GetComponentInChildren<TMP_Text>().text=VisualLabel();});
         var connection=Button(preferences.transform,ConnectionLabel(),new Vector2(.045f,.37f),new Vector2(.95f,.45f));
         connection.onClick.AddListener(()=>{bool offline=LumenPreferences.GetInt("Lumen.Offline",0)==0;if(offline)FindAnyObjectByType<SocialCoachingController>()?.EndPractice();LumenPreferences.SetInt("Lumen.Offline",offline?1:0);LumenPreferences.Save();GeminiLiveConversation.Instance?.Reconnect();connection.GetComponentInChildren<TMP_Text>().text=ConnectionLabel();});
         Label(preferences.transform,"Changes apply across your destinations. Use Display for audio and pointer controls.",new Vector2(.045f,.04f),new Vector2(.95f,.24f),16).color=LumenUiStyle.Mute;
@@ -112,6 +118,7 @@ public sealed class WorldVisitControls:MonoBehaviour
         notes=Label(content.transform,ExplorationNotebook.Summary(),Vector2.zero,Vector2.one,18);notes.overflowMode=TextOverflowModes.Overflow;notes.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
         open.onClick.AddListener(()=>{GameObject.Find("Guide choices")?.SetActive(false);if(drawer.activeSelf)Close();else ShowSettings();});
         BuildDisplayOptions();
+        StyleTiles(preferences.transform,true);StyleTiles(displayOptions.transform,false);
         ShowPage(preferences);
         drawer.SetActive(false);
     }
@@ -172,7 +179,7 @@ public sealed class WorldVisitControls:MonoBehaviour
     private static string TextLabel()=>"Text: "+(LumenAccessibility.TextTier==0?"standard":LumenAccessibility.TextTier==1?"large":"largest");
     private static string MotionLabel()=>"Motion: "+(LumenAccessibility.ReducedMotion?"reduced":"standard");
     private static string VoiceLabel()=>"Speech: "+LumenPreferences.GetInt("Lumen.SpeechVolume",90)+"%";
-    private static string VisualLabel()=>"Images: "+(LumenPreferences.GetInt("Lumen.VisualAids",1)==0?"off":"optional");
+    private static string VisualLabel()=>"Pictures: "+ConversationImagePanel.PictureModeLabel;
     private static string ConnectionLabel()=>LumenPreferences.GetInt("Lumen.Offline",0)!=0?"Connect assistant":"Switch to offline labels";
     private static GameObject Panel(Transform root,string name,Vector2 min,Vector2 max)
     {
@@ -180,6 +187,32 @@ public sealed class WorldVisitControls:MonoBehaviour
         LumenUiStyle.Surface(go.GetComponent<Image>(),LumenUiStyle.GlassSolid,14f);return go;
     }
     /// <summary>A transparent page inside the drawer.</summary>
+    // Settings read as tiles: a small muted name over the current value, with
+    // an accent edge. The preference rows also spread to fill the page.
+    private static void StyleTiles(Transform page,bool spread)
+    {
+        var tiles=new System.Collections.Generic.List<RectTransform>();
+        foreach(Transform child in page)
+        {
+            var button=child.GetComponent<UnityEngine.UI.Button>();var label=child.GetComponentInChildren<TMP_Text>();
+            if(button==null||label==null||label.text.IndexOf(": ",System.StringComparison.Ordinal)<0&&!child.name.Contains("Connect")&&!child.name.Contains("offline"))continue;
+            tiles.Add((RectTransform)child);
+            LumenUiStyle.StyleButton(button,false,LumenUiStyle.CurrentAccent,12f,new Color(1f,1f,1f,.07f));
+            label.alignment=TextAlignmentOptions.MidlineLeft;label.margin=new Vector4(26,0,12,0);label.richText=true;
+            // The same inset in every tile: some buttons came with their own label offsets.
+            var labelRect=label.rectTransform;labelRect.anchorMin=Vector2.zero;labelRect.anchorMax=Vector2.one;labelRect.offsetMin=Vector2.zero;labelRect.offsetMax=Vector2.zero;
+            child.gameObject.AddComponent<SettingTile>().label=label;
+            var edge=new GameObject("Tile accent",typeof(RectTransform),typeof(Image));edge.transform.SetParent(child,false);
+            var edgeRect=(RectTransform)edge.transform;edgeRect.anchorMin=new Vector2(0,.22f);edgeRect.anchorMax=new Vector2(0,.78f);edgeRect.sizeDelta=new Vector2(4,0);edgeRect.anchoredPosition=new Vector2(8,0);
+            var edgeImage=edge.GetComponent<Image>();edgeImage.color=LumenUiStyle.CurrentAccent;edgeImage.raycastTarget=false;
+        }
+        if(!spread||tiles.Count==0)return;
+        float low=1f,high=0f;
+        foreach(var tile in tiles){low=Mathf.Min(low,tile.anchorMin.y);high=Mathf.Max(high,tile.anchorMax.y);}
+        if(high-low<.05f)return;
+        float Map(float y)=>Mathf.Lerp(.30f,.97f,(y-low)/(high-low));
+        foreach(var tile in tiles){tile.anchorMin=new Vector2(tile.anchorMin.x,Map(tile.anchorMin.y)+.006f);tile.anchorMax=new Vector2(tile.anchorMax.x,Map(tile.anchorMax.y)-.006f);}
+    }
     private static GameObject Page(Transform drawer,string name)
     {
         var page=Panel(drawer,name,new Vector2(.025f,.035f),new Vector2(.975f,.78f));
@@ -198,4 +231,31 @@ public sealed class WorldVisitControls:MonoBehaviour
         LumenUiStyle.StyleButton(button);return button;
     }
     private static void Place(RectTransform rect,Vector2 min,Vector2 max){rect.anchorMin=min;rect.anchorMax=max;rect.offsetMin=rect.offsetMax=Vector2.zero;}
+}
+
+/// <summary>Shows a "Name: value" button label as a small name over a bold value,
+/// whatever code later writes the plain text.</summary>
+public sealed class SettingTile:MonoBehaviour
+{
+    public TMP_Text label;
+    private string shown,raw;
+    private float shownSize;
+    private Vector2 shownRect;
+    private void LateUpdate()
+    {
+        if(label==null)return;
+        var size=label.rectTransform.rect.size;
+        if(label.text==shown&&Mathf.Approximately(label.fontSize,shownSize)&&size==shownRect)return;
+        // A new value was written ("Name: value"); otherwise re-fit the last one.
+        if(label.text!=shown)raw=label.text;
+        if(string.IsNullOrEmpty(raw)||raw.StartsWith("<")){shown=label.text;shownSize=label.fontSize;shownRect=size;return;}
+        int split=raw.IndexOf(": ",System.StringComparison.Ordinal);
+        string name=split>0?raw.Substring(0,split):"Assistant",value=split>0?raw.Substring(split+2):raw;
+        string text="<size=64%><color=#A9A4C8>"+name.ToUpperInvariant()+"</color></size>\n<b>"+value+"</b>";
+        // With the largest text the two lines can outgrow a short tile: use one line then.
+        if(size.y>1f&&label.GetPreferredValues(text,size.x,float.PositiveInfinity).y>size.y)
+            text="<color=#A9A4C8>"+name+"</color>  <b>"+value+"</b>";
+        label.text=text;
+        shown=text;shownSize=label.fontSize;shownRect=size;
+    }
 }

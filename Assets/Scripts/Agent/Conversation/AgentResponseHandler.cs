@@ -121,7 +121,7 @@ public class AgentResponseHandler : MonoBehaviour
         {
             bool conversationPartner = responseSpeaker != null && responseSpeaker.category == "Person";
             string voice = identity != null ? identity.VoiceName : conversationPartner ? SelectPersonVoice(responseSpeaker) : string.Empty;
-            string caption = conversationPartner ? responseSpeaker.GetDisplayName() : identity != null ? identity.DisplayName : "Lumen";
+            string caption = conversationPartner ? responseSpeaker.GetDisplayName() : identity != null ? identity.DisplayName : "Guide";
             speechOutput.SpeakAs(response.response, voice, caption, agentAnimator, identity != null ? identity.SpeechRate : 0, identity != null ? identity.VoicePitch : 1f);
         }
 
@@ -141,7 +141,7 @@ public class AgentResponseHandler : MonoBehaviour
         if(speechOutput==null)return;
         var identity=actor!=null?actor.GetComponent<ScenarioCharacterIdentity>():null;
         if(actor!=null){actor.ApplyEmotion("friendly");actor.GetComponent<AgentCompanionController>()?.AttendToVisitor(20);}
-        speechOutput.EnqueueAs(text,identity!=null?identity.VoiceName:person!=null?SelectPersonVoice(person):"",identity!=null?identity.DisplayName:person!=null?person.GetDisplayName():"Kai",actor,
+        speechOutput.EnqueueAs(text,identity!=null?identity.VoiceName:person!=null?SelectPersonVoice(person):"",identity!=null?identity.DisplayName:person!=null?person.GetDisplayName():"Guide",actor,
             identity!=null?identity.SpeechRate:0,identity!=null?identity.VoicePitch:1);
     }
 

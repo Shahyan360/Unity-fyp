@@ -21,7 +21,6 @@ public static class RomanGuardDetails
         float scale = Mathf.Max(.5f, root.lossyScale.y);
         EnsureMaterials();
         if (wool == null) return;
-        if (head != null) lifetime.parts.Add(Crest(head, root, scale));
         if (hips != null)
         {
             var sword = Sword(hips, root, scale);
