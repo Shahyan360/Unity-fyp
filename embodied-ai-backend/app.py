@@ -350,6 +350,8 @@ def supports_guide_reference(topic: str, sentence: str) -> bool:
         "cell_comparison": (r"(?=.*plant)(?=.*animal)(?=.*cell wall)(?=.*chloroplast)(?=.*(?:photosynth|usually|many|some))", r"animals? (?:have|contain) chloroplast|lack\w* (?:the |a |any )?(?:nucleus|mitochondri)|latter (?:features|structures)"),
         "pythagoras_example": (r"(?=.*(?:3|three))(?=.*(?:4|four))(?=.*(?:5|five))(?=.*(?:25|twenty-five))", r"all triangles|[$^]"),
         "colosseum_opening": (r"(?=.*(?:AD 80|80 AD|80 CE|80 C[.]E))(?=.*Titus)", r"opened in (?:72|70)|uncertain"),
+        # The 2B model once said the games "ended when the crowd grew too loud" and spectators "stood on the ground".
+        "colosseum_events": (r"(?=.*gladiat)(?=.*(?:animal|hunt|spectator|crowd|audience|execution))", r"never (?:see|saw|enter)|stood on the ground|too loud|not (?:allowed )?inside"),
         "reconstructed_people": (r"(?=.*(?:fictional|simulat|digital))(?=.*(?:character|people|fighter|spectator))", r"real ancient people|historical eyewitness"),
         "cafe_alternatives": (r"(?=.*(?:karak|chai))(?=.*(?:tea|coffee))", r"hot chocolate|any item|charge your"),
         "unknown_star_counter": (r"no (?:reliable|surviving|known).*record|not (?:known|recorded)|unknown", r"nobody ever counted|impossible to count"),

@@ -403,5 +403,24 @@
       "Where do I start when looking at a painting?",
       "How can I understand the visual choices in art?"
     ]
+  },
+  "colosseum_events": {
+    "scenarios": [
+      "ancient_rome",
+      "general_assistant"
+    ],
+    "reference": "Inside the Colosseum, crowds of about 50,000 watched gladiator fights, wild-animal hunts and public executions from tiers of seats arranged by social rank. The games were usually free and were paid for by the emperor or wealthy officials to win public favour.",
+    "train": [
+      "What happened inside the Colosseum?",
+      "What events took place in the Colosseum?",
+      "What did Romans watch at the Colosseum?",
+      "What was the Colosseum used for?",
+      "Did gladiators fight in the Colosseum?",
+      "What kind of shows were held in the arena?"
+    ],
+    "held_out": [
+      "What happens inside the Colosseum?",
+      "What did people see at the Colosseum games?"
+    ]
   }
 }

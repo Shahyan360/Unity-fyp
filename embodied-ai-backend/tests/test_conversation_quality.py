@@ -31,8 +31,9 @@ def _ask(query, scenario, **extra):
 
 
 def test_retriever_abstains_when_reference_only_shares_the_subject():
-    # The opening-date reference does not answer what the building was used for.
-    assert rank_guide_reference("What was the Colosseum used for?", "ancient_rome") == ("", "")
+    # The opening-date reference does not answer what the building was used for; the events reference does.
+    assert rank_guide_reference("What was the Colosseum used for?", "ancient_rome")[0] == "colosseum_events"
+    assert rank_guide_reference("Who built the Colosseum walls?", "ancient_rome")[0] != "colosseum_opening"
     assert rank_guide_reference("When did the Colosseum open?", "ancient_rome")[0] == "colosseum_opening"
     assert rank_guide_reference("Compare mass with weight.", "classroom")[0] == "mass_weight"
 

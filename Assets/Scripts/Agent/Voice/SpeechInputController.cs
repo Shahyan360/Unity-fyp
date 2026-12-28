@@ -31,8 +31,11 @@ public sealed class SpeechInputController:MonoBehaviour
     private readonly float[] frame=new float[320],pre=new float[4800];
     private readonly List<float> utterance=new List<float>(200000);
     private struct Capture {public byte[] wav;public bool forced;public int tries;}
-    private const string SpeechWarming="Speech is warming up… one moment",SpeechUnreachable="Can't reach the speech service. Is it running?";
-    private float speechFailedAt=-100f;
+    private const string SpeechWarming="Speech is warming up… one moment",SpeechUnreachable="Can't reach the speech service. Is it running?",
+        SpeechSlow="That took too long to hear. Please say it again.",
+        MicrophoneSilent="Microphone is silent: check its mute key or Windows settings";
+    private float lastSoundAt=-100f;
+    private float speechFailedAt=-100f,heardNothingAt=-100f;
     private readonly Queue<Capture> pending=new Queue<Capture>();
     private UnityWebRequest active;
     private TMP_Text statusText;private GameObject statusCanvas;private Image statusDot;private float heardAt=-100f;
@@ -159,6 +162,10 @@ public sealed class SpeechInputController:MonoBehaviour
             int position=Microphone.GetPosition(device);
             if(position!=lastPosition){lastPosition=position;lastCaptureAt=Time.unscaledTime;if(state.StartsWith("No microphone signal"))state="Listening";}
             if(Time.unscaledTime-lastCaptureAt>4)state="No microphone signal. Check Windows microphone access and selected input.";
+            // A muted laptop microphone (its F-key, or a privacy switch) still delivers samples, all exact zeros:
+            // without this the pill said "Listening" while nothing could ever be heard.
+            else if(Time.unscaledTime-Mathf.Max(micStarted,lastSoundAt)>3f)state=MicrophoneSilent;
+            else if(state==MicrophoneSilent)state="Listening";
             int available=(position-readAt+microphone.samples)%microphone.samples;
             int blocks=0;
             while(available>=frame.Length&&blocks++<80)
@@ -186,6 +193,7 @@ public sealed class SpeechInputController:MonoBehaviour
     {
         float energy=0;foreach(float value in samples)energy+=value*value;
         InputLevel=Mathf.Sqrt(energy/samples.Length);
+        if(InputLevel>.00002f)lastSoundAt=Time.unscaledTime;
         var live=GeminiLiveConversation.Instance;
         if(live!=null&&live.Selected&&!live.VoiceOnly&&live.Ready&&!voiced)
         {
@@ -244,15 +252,25 @@ public sealed class SpeechInputController:MonoBehaviour
     private IEnumerator Recognize(Capture capture)
     {
         recognizing=true;var client=GetComponent<AIClient>();if(client==null)client=FindAnyObjectByType<AIClient>();
+        // Recognition runs on the CPU beside the world: the world steps back while the words are read.
+        LumenInferenceFrameBudget.SetRecognizing(true);
         using(var request=new UnityWebRequest((client!=null?client.BackendUrl:"http://127.0.0.1:5000")+"/transcribe","POST"))
         {
             active=request;request.uploadHandler=new UploadHandlerRaw(capture.wav);request.downloadHandler=new DownloadHandlerBuffer();
-            request.SetRequestHeader("Content-Type","audio/wav");request.timeout=20;
+            request.SetRequestHeader("Content-Type","audio/wav");request.timeout=30;
             yield return request.SendWebRequest();active=null;
             Recognition result=null;try{result=JsonUtility.FromJson<Recognition>(request.downloadHandler.text);}catch(Exception){}
-            if(request.responseCode==429){pending.Enqueue(capture);yield return new WaitForSecondsRealtime(.3f);}
+            // A timed-out request is still being worked on: sending it again would only queue the same words twice.
+            bool timedOut=(request.error??"").IndexOf("timeout",StringComparison.OrdinalIgnoreCase)>=0||(request.error??"").IndexOf("timed out",StringComparison.OrdinalIgnoreCase)>=0;
+            bool aborted=(request.error??"").IndexOf("abort",StringComparison.OrdinalIgnoreCase)>=0;
+            if(aborted){} // The visitor switched the microphone off; those words are dropped, not retried.
+            else if(request.responseCode==429){pending.Enqueue(capture);yield return new WaitForSecondsRealtime(.3f);}
             else if(request.result==UnityWebRequest.Result.Success&&result!=null)
-            {if(!string.IsNullOrWhiteSpace(result.text))AcceptTranscript(result.text,capture.forced);state="Listening";}
+            {if(!string.IsNullOrWhiteSpace(result.text))AcceptTranscript(result.text,capture.forced);else heardNothingAt=Time.unscaledTime;state="Listening";}
+            else if(timedOut)
+            {
+                state=SpeechSlow;speechFailedAt=Time.unscaledTime;
+            }
             else if((request.result==UnityWebRequest.Result.ConnectionError||request.responseCode==0||request.responseCode==503)&&capture.tries<1)
             {
                 // Right after start-up the service can be busy loading its models: try the same words once more.
@@ -265,6 +283,7 @@ public sealed class SpeechInputController:MonoBehaviour
             }
         }
         recognizing=false;
+        if(pending.Count==0)LumenInferenceFrameBudget.SetRecognizing(false);
         if(!voiced&&pending.Count==0)FindAnyObjectByType<SpeechOutputController>()?.SetListeningDucked(false);
     }
     public static bool LooksLikeEcho(string heard,string spoken)
@@ -296,9 +315,12 @@ public sealed class SpeechInputController:MonoBehaviour
     {
         string current=state??"";
         // A failed request is not a lasting fault: after a few seconds the pill invites the next try.
-        if((current==SpeechUnreachable||current==SpeechWarming&&!recognizing&&pending.Count==0)&&Time.unscaledTime-speechFailedAt>10f&&!recognizing){state=current=listening?"Listening":"Microphone off";}
+        if((current==SpeechUnreachable||current==SpeechSlow||current==SpeechWarming&&!recognizing&&pending.Count==0)&&Time.unscaledTime-speechFailedAt>10f&&!recognizing){state=current=listening?"Listening":"Microphone off";}
         if(current==SpeechWarming){if(statusDot!=null)statusDot.color=LumenUiStyle.Mute;return current;}
-        bool problem=current.StartsWith("No microphone")||current.StartsWith("Microphone unavailable")||current.StartsWith("Speech service")||current==SpeechUnreachable||current.Contains("unavailable");
+        bool problem=current.StartsWith("No microphone")||current.StartsWith("Microphone unavailable")||current.StartsWith("Speech service")||current==SpeechUnreachable||current==SpeechSlow||current==MicrophoneSilent||current.Contains("unavailable");
+        // The microphone heard sound but no words: say so, so a quiet voice does not look like a broken mic.
+        if(!problem&&on&&current!="Hearing you"&&Time.unscaledTime-heardNothingAt<4f&&Time.unscaledTime-heardAt>4f)
+        {if(statusDot!=null)statusDot.color=LumenUiStyle.Mute;return "Didn't catch that. Try again, a little closer";}
         if(statusDot!=null)statusDot.color=problem?LumenUiStyle.Alert:on?LumenUiStyle.Ready:LumenUiStyle.Mute;
         if(problem)return current.Length>64?current.Substring(0,61)+"…":current;
         if(!string.IsNullOrEmpty(lastHeard)&&Time.unscaledTime-heardAt<6f)return "Heard: “"+(lastHeard.Length>26?lastHeard.Substring(0,24)+"…":lastHeard)+"”";
@@ -322,7 +344,7 @@ public sealed class SpeechInputController:MonoBehaviour
         group.gameObject.AddComponent<HudOverlapAvoider>();
     }
     private void OnDisable(){if(Instance==this)StopMicrophone();}
-    private void OnDestroy(){if(Instance!=this)return;StopMicrophone();if(statusCanvas!=null)Destroy(statusCanvas);Instance=null;}
+    private void OnDestroy(){if(Instance!=this)return;StopMicrophone();LumenInferenceFrameBudget.SetRecognizing(false);if(statusCanvas!=null)Destroy(statusCanvas);Instance=null;}
 }
 
 /// <summary>

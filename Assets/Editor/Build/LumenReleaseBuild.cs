@@ -43,6 +43,9 @@ public static class LumenReleaseBuild
                 locationPathName = web ? output : Path.Combine(output, "EmbodiedAI.exe"),
                 options = BuildOptions.DetailedBuildReport
             };
+            // LUMEN_DEVELOPMENT_BUILD=1 makes a profiling build (for -profiler-log-file); never ship one.
+            if (Environment.GetEnvironmentVariable("LUMEN_DEVELOPMENT_BUILD") == "1")
+                options.options |= BuildOptions.Development;
             var report = BuildPipeline.BuildPlayer(options);
             File.WriteAllText(Path.Combine(output, "build-result.txt"),
                 $"Result: {report.summary.result}\nGUID: {report.summary.guid}\nUnity: {Application.unityVersion}\n" +

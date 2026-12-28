@@ -764,6 +764,13 @@ public class ChatUIManager : MonoBehaviour
         AppendChatLine((identity!=null?identity.DisplayName:"Guide")+": "+text.Trim());
     }
 
+    /// <summary>The guide's spoken welcome replaces the generic opening line, unless the conversation has already begun.</summary>
+    public void SetOpeningLine(string text)
+    {
+        if(string.IsNullOrWhiteSpace(text))return;
+        if(chatLines.Count==1&&streamingLine<0&&liveUserLine<0){chatLines[0]=text.Trim();RefreshTranscript();}
+    }
+
     public void FocusInput()
     {
         if(tmpInputField!=null&&tmpInputField.isActiveAndEnabled){tmpInputField.ActivateInputField();tmpInputField.Select();}

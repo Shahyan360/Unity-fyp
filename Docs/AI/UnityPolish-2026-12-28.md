@@ -236,6 +236,42 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
 - **Builds:** Rounds 39 to 47 compiled with 0 errors.
 - **Backend tests:** 197 passed.
 
+## Night of 28 December: microphone, greetings and CPU (Round 49)
+
+### Why the microphone "did not work"
+Two separate causes, both found on this PC:
+- **Speech recognition was starved of CPU.** A 3.8 s spoken sentence took 26.5 and 30.8 s to recognise while the game ran, and 2.2 s once it was closed. The game gives up after 20 s, so every attempt failed. Measured with the player's own counters in the café at 1280×720: main thread 21.7 ms per frame, GPU-bound (the main thread waited about 13 to 39 ms for the GPU in profiles of the home and Rome), and the process used 5.9 of 8 cores.
+- **The microphone itself delivers silence.** Recorded directly with Windows (winmm), the default microphone gave an RMS level of 0.0000 for 7 s, including while the speakers played a sentence. Windows reports it as not muted, level 100 %, peak 0.0000. The laptop's microphone mute key or a driver privacy switch is the likely cause; it is outside the game. The game still said "Listening".
+
+### Fixes
+- **While your words are recognised** the world drops to 15 fps. Recognition waits up to 30 s instead of 20, and a timed-out request is no longer sent again (the backend was recognising the same words twice).
+- **Behind another window** the world renders at 15 fps (not in the automated suites).
+- **Two Unity job workers** instead of one per core. In the café, CPU use dropped from 5.9 to 4.1 cores at the same 21.7 ms frame.
+- **Unity's "HIDInput" thread** spins at a full core on this laptop even when idle (read by thread name: 99.5 %). Switching the gamepad backend to XInput did not change it, so the game now moves that thread to idle priority. It then only uses CPU nothing else needs. Keyboard and mouse were unaffected in play.
+- **A silent microphone is now reported:** "Microphone is silent: check its mute key or Windows settings", in red. When sound is heard but no words are found, the pill says "Didn't catch that. Try again, a little closer". Seen in the game (Round 49).
+- Switching the microphone off during recognition no longer resends the words.
+
+### Guides speak first
+- When the app opens, Adam says: "Hi! I'm Adam, your guide. Here you can walk into a museum, a science classroom, Ancient Rome or a café, and talk with the people you meet. Where shall we go first?"
+- Each world's guide greets you on arrival, and the same words open the chat. Later visits get a short "Welcome back…".
+  - Maya in the café, Aurelius in Rome, Professor Hassan in the classroom, Omar in the museum.
+  - The greeting stays quiet when the voice is muted, an answer is already on its way, an exhibit was asked for on the way in, or you are talking.
+- The lines are written in the game, so they need no language model and start at once. All five greetings and the welcome-back lines were heard in play: the game log names each one, and the backend logged the voice requests.
+
+### Better answer
+- "What happens inside the Colosseum?" got an invented reply ("games that ended when the crowd grew too loud… people stood on the ground"). The local knowledge now has a checked reference for what happened inside: about 50,000 spectators, gladiator fights, animal hunts and executions, seats by rank, free games. A fact check rejects the invented claims. Asked again in the game: "Inside the Colosseum, crowds of about 50,000 watched gladiator fights, wild-animal hunts and public executions from tiers of seats arranged by social rank…"
+- Retrieval check: 46 of 48 held-out and unrelated questions. The 2 misses were already missed before this change.
+
+### Checks
+- Backend tests: 197 passed.
+- Builds: Round 49 compiled with 0 errors.
+- Functional suite, Round 49: 388 checks, 0 failures, 0 overflowing labels.
+- Played in Round 49 (real mouse and keyboard, isolated profile, separate service with a temporary data folder):
+  - all greetings above;
+  - a typed question in Rome, answered and spoken;
+  - the silent-microphone message.
+- Recognition beside the game in the background (15 fps): 1.2 to 1.9 s for the 3.8 s test sentence.
+
 ## Known issues and limits
 
 Seen in testing:
@@ -251,7 +287,8 @@ Seen in testing:
 - The classroom exhibit caption on the blackboard is partly hidden by the 3D model in front of it.
 
 Not tested:
-- Speaking to the guides with a real microphone (the suites type their questions).
+- Speaking to the guides with a real microphone. The suites type their questions, and on 28 December the laptop microphone delivered only silence (see above). Recognition itself was tested by sending recorded speech to the service.
+- How long recognition takes beside the game in the foreground with the new 15 fps step; it was measured with the game behind another window only.
 - How the guide's spoken reaction to practice answers sounds in the game; the backend path and the three-step script are tested.
 - "Always" picture mode in the game.
 - Other PCs, GPUs and resolutions besides 1024×768, 1600×900 and 1920×1080.
