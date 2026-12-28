@@ -93,6 +93,15 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         if (agent != null && agent.enabled && agent.isOnNavMesh)
         {
             walking = agent.velocity.sqrMagnitude > 0.05f;
+            if (walking && IsWalkingIntoViewer())
+            {
+                // Stop short of the visitor instead of walking through the camera.
+                agent.ResetPath();
+                walking = false;
+                activity = "look";
+                TryPlay(new[] { "look", "idle" });
+                nextDecision = Time.time + RandomRange(1.2f, 2.4f);
+            }
             if (walking) TryPlay(new[] { "walk", "walk forward", "idle" });
             else if (Time.time >= nextDecision && Time.time >= actionUntil) ChooseActivity();
         }
@@ -133,6 +142,23 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         }
     }
 
+    private Transform viewer;
+
+    private float PlanarDistanceToViewer(Vector3 position)
+    {
+        if (viewer == null && Camera.main != null) viewer = Camera.main.transform;
+        if (viewer == null) return float.MaxValue;
+        Vector3 offset = viewer.position - position; offset.y = 0f;
+        return offset.magnitude;
+    }
+
+    private bool IsWalkingIntoViewer()
+    {
+        if (PlanarDistanceToViewer(transform.position) > 1.6f) return false;
+        Vector3 toViewer = viewer.position - transform.position; toViewer.y = 0f;
+        return Vector3.Dot(agent.velocity, toViewer) > 0f;
+    }
+
     private bool WalkToNearbyPoint()
     {
         if (agent == null || !agent.enabled || !agent.isOnNavMesh) return false;
@@ -140,6 +166,8 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         Vector3 candidate = home + new Vector3(offset.x, 0f, offset.y);
         if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 1.8f, NavMesh.AllAreas)) return false;
         if (Vector3.Distance(home, hit.position) > wanderRadius + 1.8f) return false;
+        // Never stroll to a spot beside the visitor: the camera is their eyes.
+        if (PlanarDistanceToViewer(hit.position) < 2.6f) return false;
         TryPlay(new[] { "walk", "walk forward", "idle" });
         return agent.SetDestination(hit.position);
     }

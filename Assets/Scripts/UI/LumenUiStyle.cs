@@ -15,18 +15,19 @@ public static class LumenUiStyle
     public static readonly Color Ink = new Color(.027f, .035f, .047f, 1f);
     // The project renders in linear colour space, where UI blends in linear light: a dark panel at
     // 80% alpha over a bright sky reads as mid-grey. These alphas are chosen to read as dark glass.
-    public static readonly Color Glass = new Color(.050f, .045f, .095f, .92f);
+    public static readonly Color Glass = new Color(.055f, .055f, .062f, .92f);
     // UI blends in linear colour: .975 still let a bright scene glow through, so solid panels are nearly opaque.
-    public static readonly Color GlassSolid = new Color(.050f, .045f, .095f, .995f);
+    public static readonly Color GlassSolid = new Color(.055f, .055f, .062f, .995f);
     public static readonly Color Raised = new Color(1f, 1f, 1f, .05f);
-    public static readonly Color Paper = new Color(.93f, .91f, .87f, 1f);
+    public static readonly Color Paper = new Color(.96f, .96f, .97f, 1f);
     public static readonly Color Mute = new Color(.62f, .66f, .70f, 1f);
-    public static readonly Color Glow = new Color(.95f, .76f, .42f, 1f);
+    // Primary actions are white with dark text, as on a product page; world colour stays in small marks.
+    public static readonly Color Glow = new Color(.97f, .97f, .97f, 1f);
     public static readonly Color Ready = new Color(.44f, .83f, .63f, 1f);
     public static readonly Color Alert = new Color(.96f, .58f, .45f, 1f);
-    public static readonly Color DarkText = new Color(.06f, .05f, .04f, 1f);
+    public static readonly Color DarkText = new Color(.11f, .11f, .12f, 1f);
     /// <summary>Dark translucent chip that stays readable over a bright 3D sky.</summary>
-    public static readonly Color Chip = new Color(.075f, .065f, .135f, .88f);
+    public static readonly Color Chip = new Color(.07f, .07f, .078f, .95f);
     /// <summary>Distance, in reference-canvas units, between HUD groups and the screen edge.</summary>
     public const float Margin = 16f;
 

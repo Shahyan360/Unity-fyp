@@ -47,14 +47,14 @@ public sealed class WorldVisitControls:MonoBehaviour
     {var owner=canvas.gameObject.AddComponent<WorldVisitControls>();owner.Build(canvas.transform,scene);LumenActivityPanel.Install(canvas);}
     private void Build(Transform root,string scene)
     {
-        string title=scene.StartsWith("Home")?"DISCOVER":scene=="HistoricalPlace"?"ANCIENT ROME":scene=="Cafestore"?"THE CAFÉ":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"MUSEUM":"CLASSROOM";
+        string title=scene.StartsWith("Home")?"Courtyard":scene=="HistoricalPlace"?"Ancient Rome":scene=="Cafestore"?"The Café":scene=="Museum"||ScenarioRuntimeManager.GetScenarioForScene(scene)=="museum"?"Museum":"Classroom";
         // Top left: the world's name and Settings, then the guide chip beside them, then the status line below.
         var column=LumenUiStyle.Group(root,"HudTopLeft",LumenUiStyle.Corner.TopLeft,true);
         var row=LumenUiStyle.Row(column,"HudTopLeftRow");
         var header=new GameObject("VisitHeader",typeof(RectTransform),typeof(Image));header.transform.SetParent(row,false);
         var headerImage=LumenUiStyle.Surface(header.GetComponent<Image>(),LumenUiStyle.Chip,12f);
         LumenUiStyle.Dot(header.transform,"World accent",LumenUiStyle.CurrentAccent,Vector2.zero,Vector2.one);
-        var heading=Label(header.transform,title,Vector2.zero,Vector2.one,15);heading.fontStyle=FontStyles.Bold;heading.characterSpacing=8f;
+        var heading=Label(header.transform,title,Vector2.zero,Vector2.one,15);heading.fontStyle=FontStyles.Bold;heading.characterSpacing=.5f;
         var open=Button(header.transform,"Settings",Vector2.zero,Vector2.one);
         LumenUiStyle.FitToContent(open,14f,6f);
         LumenUiStyle.FitToContent(headerImage,14f,5f,0f,10f);

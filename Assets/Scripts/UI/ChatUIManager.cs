@@ -58,13 +58,14 @@ public class ChatUIManager : MonoBehaviour
         else if(liveUserLine<chatLines.Count){chatLines[liveUserLine]="You: "+text;RefreshTranscript();}
     }
 
-    // Names in bold colour (you in blue, the speaker in the world's colour),
-    // words exactly as said, and system notes in soft italics. Reply text is
+    // Names in bold (the speaker in white, you in grey), words exactly as
+    // said, and system notes in soft grey. Reply text is
     // wrapped in noparse so nothing in it can be read as formatting.
     private string RenderTranscript()
     {
         var builder=new System.Text.StringBuilder();
-        string speakerColour="#"+ColorUtility.ToHtmlStringRGB(Color.Lerp(LumenUiStyle.CurrentAccent,Color.white,.15f));
+        // Names quiet and bold (the guide in white, you in grey); no colours in the words.
+        const string speakerColour="#FFFFFF";
         foreach(string line in chatLines)
         {
             string entry=line??"";
@@ -73,9 +74,9 @@ public class ChatUIManager : MonoBehaviour
             {
                 string name=entry.Substring(0,colon);
                 string body=entry.Substring(colon+2).Replace("</noparse>","");
-                builder.Append("<b><color=").Append(name=="You"?"#A9BCFF":speakerColour).Append('>').Append(Escape(name)).Append(":</color></b> <noparse>").Append(body).Append("</noparse>\n");
+                builder.Append("<b><color=").Append(name=="You"?"#A1A1A6":speakerColour).Append('>').Append(Escape(name)).Append(":</color></b> <noparse>").Append(body).Append("</noparse>\n");
             }
-            else builder.Append("<i><color=#B9B4CF><noparse>").Append(entry.Replace("</noparse>","")).Append("</noparse></color></i>\n");
+            else builder.Append("<color=#A1A1A6><noparse>").Append(entry.Replace("</noparse>","")).Append("</noparse></color>\n");
             builder.Append("<size=40%>\n</size>");
         }
         return builder.ToString();

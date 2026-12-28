@@ -78,8 +78,8 @@ public sealed class LumenActivityPanel:MonoBehaviour
         // Stacked above the interaction prompt in the bottom-left group; it grows with its labels.
         inspection=Panel(LumenUiStyle.Group(root,"HudBottomLeft",LumenUiStyle.Corner.BottomLeft,true),"Exhibit inspection controls",Vector2.zero,Vector2.one);
         LumenUiStyle.Surface(inspection.GetComponent<Image>(),LumenUiStyle.Chip,12f);
-        inspectLabel=Label(inspection.transform,"EXHIBIT",Vector2.zero,Vector2.one,13);
-        inspectLabel.color=LumenUiStyle.CurrentAccent;inspectLabel.fontStyle=FontStyles.Bold;inspectLabel.characterSpacing=6f;
+        inspectLabel=Label(inspection.transform,"Exhibit",Vector2.zero,Vector2.one,13);
+        inspectLabel.color=new Color(1f,1f,1f,.62f);inspectLabel.fontStyle=FontStyles.Bold;inspectLabel.characterSpacing=.5f;
         string[] controls={"Inspect","Rotate","Zoom","Reset"};
         for(int i=0;i<controls.Length;i++)
         {
@@ -125,7 +125,7 @@ public sealed class LumenActivityPanel:MonoBehaviour
         }
         var model=LearningModelInspection.Current;inspection.SetActive(model!=null);if(model!=null)
         {
-            inspectLabel.text=model.IsInspecting?"ESC TO RETURN":"EXHIBIT";
+            inspectLabel.text=model.IsInspecting?"Esc to return":"Exhibit";
             inspection.GetComponentsInChildren<Button>()[0].GetComponentInChildren<TMP_Text>().text=model.IsInspecting?"Return":"Inspect";
         }
     }

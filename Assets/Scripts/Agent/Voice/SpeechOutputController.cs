@@ -128,7 +128,7 @@ public sealed class SpeechOutputController : MonoBehaviour
             if(prefetchRequest!=null){item=prefetchItem;request=prefetchRequest;prefetchRequest=null;}
             else{item=queue.Dequeue();request=neuralReady?BeginNeural(item.text,item.voice,item.label,item.character):null;}
             activeCharacter=item.character;speaker.pitch=item.pitch;
-            if(liveCaption!=null)liveCaption.text=item.label.ToUpperInvariant()+"  /  SPEAKING";
+            if(liveCaption!=null)liveCaption.text=item.label+" is speaking…";
             clearAt=Time.unscaledTime+captionSeconds;
             bool played=false;
             if(request!=null)
@@ -259,7 +259,7 @@ public sealed class SpeechOutputController : MonoBehaviour
         {
             string label = string.IsNullOrWhiteSpace(speakerLabel) ? "Guide" : speakerLabel.Trim();
             // Full accessible captions are retained in the chat transcript.
-            liveCaption.text = label.ToUpperInvariant() + "  /  SPEAKING";
+            liveCaption.text = label + " is speaking…";
             clearAt = Time.unscaledTime + Mathf.Max(captionSeconds, text.Length * 0.045f);
         }
 

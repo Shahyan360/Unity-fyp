@@ -142,6 +142,9 @@ public class AIClient : MonoBehaviour
                     // Text still streams immediately; local speech keeps sentence playback.
 #if !UNITY_WEBGL || UNITY_EDITOR
                     else if(packet.@event=="sentence"&&onSentence!=null&&(live==null||!live.VoiceOnly)){onSentence(packet.text);spoken=true;}
+                    // A short acknowledgement voiced ahead of time ("Good question."): the guide
+                    // answers at once while the local model writes. Voice only; not the answer.
+                    else if(packet.@event=="ack"&&onSentence!=null&&(live==null||!live.VoiceOnly))onSentence(packet.text);
 #endif
                     else if(packet.@event=="done")final=packet.result;
                     else if(packet.@event=="error")error=packet.text;

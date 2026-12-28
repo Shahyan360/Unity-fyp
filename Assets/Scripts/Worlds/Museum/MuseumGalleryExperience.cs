@@ -142,6 +142,18 @@ public static class MuseumGalleryExperience
         metadata.scenario="museum"; metadata.category="Interpretive museum exhibit"; metadata.isInteractable=true;
         metadata.interactionHint="Press E to ask about "+label;
         LearningModelInspection.MakeSelectable(display);
+        // A solid case around the whole display: visitors could walk onto the
+        // tabletop and stand inside the miniature. Added before the NavMesh is
+        // built, so the guides also walk round it.
+        var parts=display.GetComponentsInChildren<Renderer>();
+        if(parts.Length>0)
+        {
+            Bounds bounds=parts[0].bounds;foreach(var part in parts)bounds.Encapsulate(part.bounds);
+            var solid=display.AddComponent<BoxCollider>();
+            Vector3 scale=display.transform.lossyScale;
+            solid.center=display.transform.InverseTransformPoint(bounds.center);
+            solid.size=new Vector3(bounds.size.x/Mathf.Max(.001f,scale.x),Mathf.Max(1.4f,bounds.size.y)/Mathf.Max(.001f,scale.y),bounds.size.z/Mathf.Max(.001f,scale.z))+new Vector3(.2f,0f,.2f);
+        }
         AddWorldLabel(label.ToUpperInvariant(),position+new Vector3(0f,1.72f,-.8f),.38f,ivory.color,new Vector2(3.7f,.4f));
     }
 

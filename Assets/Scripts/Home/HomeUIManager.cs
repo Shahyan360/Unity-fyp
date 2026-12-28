@@ -480,7 +480,7 @@ public class HomeUIManager : MonoBehaviour
 
     private void AddAssistantMessage(string message)
     {
-        AddChatLine($"Assistant: {message}");
+        AddChatLine((FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName ?? "Guide") + ": " + message);
     }
 
     private void AddChatLine(string line)
@@ -520,7 +520,7 @@ public class HomeUIManager : MonoBehaviour
         }
 
         chatLines.Clear();
-        chatLines.Add("Guide: Welcome. Ask a question or choose a world.");
+        chatLines.Add((FindAnyObjectByType<ScenarioCharacterIdentity>()?.DisplayName ?? "Guide") + ": Hi! Ask me anything, or choose a world.");
         chatOutputText.text = string.Join("\n", chatLines) + "\n";
         if (autoManageChatLayout) ResizeChatTextToContent();
     }

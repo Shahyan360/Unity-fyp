@@ -283,20 +283,43 @@ public sealed class LumenPlayerVerification : MonoBehaviour
         yield return CheckLocalReply("general_assistant", "What should I do here?");
     }
 
+    private static IEnumerator WatchFirstSound(SpeechOutputController speech, Func<bool> listening, Action<float> heard)
+    {
+        while (listening())
+        {
+            if (speech.IsSpeaking) { heard(Time.realtimeSinceStartup); yield break; }
+            yield return null;
+        }
+    }
+
     private IEnumerator CheckLocalReply(string world, string question)
     {
         var client = FindAnyObjectByType<AIClient>();
         ChatResponse reply = null;
         string failure = "";
+        var speech = FindAnyObjectByType<SpeechOutputController>();
+        var identity = FindAnyObjectByType<ScenarioCharacterIdentity>();
         float started = Time.realtimeSinceStartup;
-        yield return client.SendChatMessage(question, world, "", "", result => reply = result, error => failure = error);
+        // As in the chat window: each streamed clause goes to the voice as it arrives,
+        // so this measures what a visitor hears, from the question to the first sound.
+        float heardAt = -1;
+        bool listening = true;
+        StartCoroutine(WatchFirstSound(speech, () => listening, at => heardAt = at));
+        yield return client.SendChatMessage(question, world, "", "", result => reply = result, error => failure = error,
+            text => speech.EnqueueAs(text, identity.VoiceName, identity.DisplayName, identity.GetComponent<AgentAnimator>(), identity.SpeechRate, identity.VoicePitch));
         float elapsed = Time.realtimeSinceStartup - started;
+        float streamUntil = Time.realtimeSinceStartup + 15;
+        while (reply != null && reply.spoken_stream && heardAt < 0 && Time.realtimeSinceStartup < streamUntil) yield return null;
+        listening = false;
+        float streamedSound = heardAt >= 0 ? heardAt - started : -1;
+        if (streamedSound >= 0)
+            Check(true, world + " streamed reply: first sound " + streamedSound.ToString("F2") + "s after the question (answer complete after " + elapsed.ToString("F2") + "s)");
+        speech.CancelSpeech();
+        yield return null;
         Check(reply != null && !string.IsNullOrWhiteSpace(reply.response) && failure == ""
             && reply.response_source != "gemini-live" && reply.next_scenario == "" && elapsed < 8f,
             world + " local answer within 8 seconds (" + elapsed.ToString("F2") + "s): " + (reply?.response ?? failure));
         if (reply == null) yield break;
-        var speech = FindAnyObjectByType<SpeechOutputController>();
-        var identity = FindAnyObjectByType<ScenarioCharacterIdentity>();
         float speakStarted = Time.realtimeSinceStartup;
         speech.SpeakAs(reply.response, identity.VoiceName, identity.DisplayName, identity.GetComponent<AgentAnimator>());
         float until = Time.realtimeSinceStartup + 15;
