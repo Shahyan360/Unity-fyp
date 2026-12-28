@@ -196,7 +196,7 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
 - A café guest was called Omar, like the museum guide. He is now Bilal.
 
 ### Fixes
-- **Café arrival:** the bright bar across the top of the view was a neon strip under the front awning, just above the arrival camera. It is turned off.
+- **Café arrival:** the bright bar across the top of the view was a neon strip under the front awning, just above the arrival camera. It is turned off. A second, thinner neon band under the roof showed as a stray line at 1600×900; it is also off (checked in the Round 47 studio capture).
 - **Front page:** the guide's greeting bubble could stay empty if its typing animation was interrupted. The full line is now always restored.
 - **Accounts:** the player read the account's creation time as text although the service sends a number. It is now read as a number.
 - **Microphone pill:** with the largest text at 1024×768 it covered the exhibit card in the classroom. It now moves beside the card, or above it when there is no room.
@@ -232,7 +232,7 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
 - **Live characters suite,** Round 44: passed, 372 checks, 0 failures (local model lumen-qwen3.5-2b-text, Kokoro voices).
 - **Functional suite,** Round 45: 387 checks, 1 failure. The new check that walking to a Roman landmark counts toward "Things to do" failed: the market stalls are built a few seconds after the list looked for landmarks. The list now looks again every few seconds.
 - **Functional suite,** Round 46: 388 checks, 0 failures, 0 overflowing labels. The landmark check passed (2 landmarks counted after the map walk to the market).
-- **Builds:** Rounds 39 to 46 compiled with 0 errors.
+- **Builds:** Rounds 39 to 47 compiled with 0 errors.
 - **Backend tests:** 197 passed.
 
 ## Known issues and limits
