@@ -224,9 +224,18 @@ public sealed class LumenFrontPage : MonoBehaviour
         footer = Panel(root.transform, "Website footer", new Vector2(.86f,.93f), new Vector2(.86f,.93f), new Color(0,0,0,0), false);
         footer.GetComponent<Image>().raycastTarget = false;
         // Tall enough for the label at the largest text size on a 1024-pixel screen.
-        var aboutLink = Button(menu.transform, "About Embodied AI", new Vector2(.80f,.256f), new Vector2(.98f,.322f), ShowAbout);
-        LumenUiStyle.StyleButton(aboutLink, false, null, 14f, new Color(1f,1f,1f,.13f));
-        var aboutLabel = aboutLink.GetComponentInChildren<TMP_Text>(); aboutLabel.text = "About  ›"; aboutLabel.fontSize = 13; aboutLabel.margin = Vector4.zero; aboutLabel.color = new Color(1f,1f,1f,.88f);
+        // A plain text link on the "Pick a place" line: what the project is, one click away.
+        var aboutLink = Button(menu.transform, "About Embodied AI", new Vector2(.66f,.256f), new Vector2(.98f,.322f), ShowAbout);
+        // A compact dark pill, so it stays readable wherever the guide happens to stand behind it.
+        LumenUiStyle.StyleButton(aboutLink, false, null, 18f, LumenUiStyle.Chip);
+        var aboutLabel = aboutLink.GetComponentInChildren<TMP_Text>(); aboutLabel.text = "What is Embodied AI?  ›"; aboutLabel.fontSize = 15; aboutLabel.margin = Vector4.zero;
+        aboutLabel.alignment = TextAlignmentOptions.Center; aboutLabel.fontStyle = FontStyles.Bold; aboutLabel.color = Color.white;
+        var aboutRect = (RectTransform)aboutLink.transform;
+        aboutRect.anchorMin = aboutRect.anchorMax = new Vector2(.98f,.289f); aboutRect.pivot = new Vector2(1f,.5f); aboutRect.anchoredPosition = Vector2.zero;
+        LumenUiStyle.FitToContent(aboutLink, 18f, 8f);
+        var aboutFit = aboutLink.gameObject.AddComponent<ContentSizeFitter>();
+        aboutFit.horizontalFit = aboutFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        aboutLink.gameObject.AddComponent<HoverLift>().rise = 2f;
 
         map = Panel(root.transform, "World atlas", new Vector2(.025f,.09f), new Vector2(.975f,.905f), Ink);
         Label(map.transform, "The world at your own pace", new Vector2(.035f,.87f), new Vector2(.80f,.97f), 32).fontStyle = FontStyles.Bold;
@@ -295,7 +304,7 @@ public sealed class LumenFrontPage : MonoBehaviour
         about = Panel(root.transform, "About Embodied AI", new Vector2(.13f,.10f), new Vector2(.87f,.88f), Ink);
         Label(about.transform, "EMBODIED AI", new Vector2(.07f,.80f), new Vector2(.93f,.94f), 32);
         Label(about.transform, "A Multi-Scenario 3D Virtual Assistant with Intelligent Interaction and Environmental Navigation.", new Vector2(.07f,.63f), new Vector2(.93f,.79f), 22);
-        ScrollableText(about.transform, "An intelligent companion with a presence in the world around you. Walk, talk, ask questions and discover ideas through natural interaction.\n\nACADEMIC LEARNING  ·  A virtual tutor brings classroom concepts to life.\n\nHISTORICAL EXPLORATION  ·  A virtual guide connects places with their stories.\n\nSOCIAL PRACTICE  ·  A virtual coach supports everyday conversation in the café.", new Vector2(.07f,.23f), new Vector2(.93f,.62f), 18);
+        ScrollableText(about.transform, "Learn by walking around and asking. In every world a 3D guide listens, answers out loud with a moving face and hands, and shows you around. Type or speak, whichever you prefer.\n\nCLASSROOM  ·  A tutor explains science with 3D models you can turn and explore.\n\nMUSEUM  ·  A curator tells the stories behind paintings, fossils and artefacts.\n\nANCIENT ROME  ·  Walk the Forum, market and arena with a citizen guide. Residents answer in character.\n\nCAFÉ  ·  Order from the menu, chat with the barista and guests, and rehearse everyday conversations in Practice.\n\nEach world has a short list of things to do, so you always know what to try next.\n\nPRIVATE BY DESIGN  ·  Replies are written by a language model running on this PC. Your account and progress stay here too.", new Vector2(.07f,.23f), new Vector2(.93f,.62f), 18);
         Button(about.transform, "BACK", new Vector2(.07f,.07f), new Vector2(.30f,.17f), ShowMenu).GetComponentInChildren<TMP_Text>().text = "Back";
         settings = Panel(root.transform, "Settings backdrop", new Vector2(0,.075f), new Vector2(1,.915f), Ink, false);
         Label(settings.transform, "Make yourself\ncomfortable", new Vector2(.64f,.63f), new Vector2(.95f,.85f), 34).fontStyle = FontStyles.Bold;
@@ -520,7 +529,7 @@ public sealed class LumenFrontPage : MonoBehaviour
         {
             entrance?.Play();
             foreach (var photo in cardPhotos) UiGradients.Fill(photo);
-            if (bubbleGreeting != null) bubbleGreeting.GetComponentInParent<TypedLine>()?.Play(bubbleGreeting, .7f);
+            if (bubbleGreeting != null) bubbleGreeting.GetComponentInParent<TypedLine>()?.Play(bubbleGreeting, .45f, 38f, true);
         }
         foreach (var tab in tabs)
         {
@@ -610,7 +619,7 @@ public sealed class LumenFrontPage : MonoBehaviour
         accountSummary = Label(signedInGroup.transform, "", new Vector2(.08f,.30f), new Vector2(.92f,.78f), 18);
         accountSummary.richText = true; accountSummary.alignment = TextAlignmentOptions.TopLeft; accountSummary.lineSpacing = 12;
         Button(signedInGroup.transform, "Continue exploring", new Vector2(.08f,.16f), new Vector2(.92f,.26f), ShowMenu, true).GetComponentInChildren<TMP_Text>().text = "Continue exploring  →";
-        Button(signedInGroup.transform, "Sign out", new Vector2(.08f,.045f), new Vector2(.92f,.135f), () => { LumenAccount.SignOut(); ShowAccount(); });
+        Button(signedInGroup.transform, "Sign out", new Vector2(.08f,.045f), new Vector2(.92f,.135f), () => { LumenAccount.SignOut(); creatingAccount = false; passwordField.text = ""; accountMessage.text = "<color=#9AA3AD>You are signed out. Sign in again any time.</color>"; RefreshAccount(); ShowAccount(); });
     }
 
     private void ShowAccount()
@@ -651,6 +660,7 @@ public sealed class LumenFrontPage : MonoBehaviour
         {
             accountTitle.text = creatingAccount ? "Create your account" : "Welcome back";
             nameRow.SetActive(creatingAccount);
+            if (passwordField.placeholder is TMP_Text hint) hint.text = creatingAccount ? "Password (8+ characters, not only letters)" : "Password";
             submitButton.GetComponentInChildren<TMP_Text>().text = creatingAccount ? "Create account" : "Sign in";
             var toggle = signedOutGroup.transform.Find("Switch account mode")?.GetComponentInChildren<TMP_Text>();
             if (toggle != null) toggle.text = creatingAccount ? "Already have an account? <u>Sign in</u>" : "New here? <u>Create an account</u>";
@@ -663,7 +673,10 @@ public sealed class LumenFrontPage : MonoBehaviour
             : "<color=#F5C773><b>" + Mathf.Min(4, Count(progress.worlds_visited)) + "/4</b></color>  worlds explored\n" +
               "<color=#F5C773><b>" + progress.total_conversations + "</b></color>  conversations\n" +
               "<color=#F5C773><b>" + progress.discovery_count + "</b></color>  discoveries\n" +
-              "<color=#F5C773><b>" + progress.streak_days + "</b></color>  day streak";
+              "<color=#F5C773><b>" + progress.streak_days + "</b></color>  day streak" +
+              (Count(progress.worlds_visited) == 0
+                  ? "\n\n<size=15><color=#9AA3AD>Step through any doorway and talk to its guide. Your visits, conversations and discoveries will appear here.</color></size>"
+                  : "\n\n<size=15><color=#9AA3AD>Saved after every visit, so you can pick up where you left off.</color></size>");
         accountSummary.text = "<size=15><color=#9AA3AD>" + LumenAccount.Email + "</color></size>\n\n" + stats;
     }
 

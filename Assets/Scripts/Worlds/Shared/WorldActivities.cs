@@ -37,6 +37,7 @@ public sealed class WorldActivities : MonoBehaviour
     private float toastUntil;
     private float nextProximity;
     private readonly List<(string name, Bounds bounds)> landmarks = new List<(string, Bounds)>();
+    private float nextLandmarkScan, installedAt;
 
     public static void Install(Canvas canvas, string scene)
     {
@@ -118,6 +119,9 @@ public sealed class WorldActivities : MonoBehaviour
 
     /// <summary>For verification: whether a step of the current world is done.</summary>
     public static bool IsComplete(string id) { var step = current?.Find(id); return step != null && current.IsDone(step); }
+
+    /// <summary>For verification: how far a counted step has got.</summary>
+    public static int CountFor(string id) { var step = current?.Find(id); return step != null ? current.CountOf(step) : 0; }
 
     public static void Ordered() => current?.Complete("order");
     public static void Collected() => current?.Complete("collect");
@@ -271,7 +275,9 @@ public sealed class WorldActivities : MonoBehaviour
         toast = note.GetComponent<CanvasGroup>();
         toast.alpha = 0f; toast.blocksRaycasts = false; toast.interactable = false;
 
+        installedAt = Time.unscaledTime;
         FindLandmarks();
+        nextLandmarkScan = installedAt + 3f;
         Refresh();
     }
 
@@ -340,8 +346,15 @@ public sealed class WorldActivities : MonoBehaviour
             float target = Time.unscaledTime < toastUntil ? 1f : 0f;
             toast.alpha = Mathf.MoveTowards(toast.alpha, target, Time.unscaledDeltaTime * 4f);
         }
-        if (landmarks.Count == 0 || Time.unscaledTime < nextProximity) return;
+        if (scenario != "ancient_rome" || Time.unscaledTime < nextProximity) return;
         nextProximity = Time.unscaledTime + .5f;
+        // Some places (the market stalls, for one) are built a few seconds after arrival.
+        if (Time.unscaledTime >= nextLandmarkScan)
+        {
+            FindLandmarks();
+            nextLandmarkScan = Time.unscaledTime + (Time.unscaledTime - installedAt < 60f ? 3f : 20f);
+        }
+        if (landmarks.Count == 0) return;
         var camera = Camera.main;
         if (camera == null) return;
         Vector3 at = camera.transform.position;

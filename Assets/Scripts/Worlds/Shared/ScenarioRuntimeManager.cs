@@ -67,6 +67,7 @@ public class ScenarioRuntimeManager : MonoBehaviour
             case "HistoricalPlace": return "ancient_rome";
             case "Classroom": return PlayerPrefs.GetString(SelectedScenarioKey, "classroom") == "museum" ? "museum" : "classroom";
             case "Cafestore": return "cafe";
+            case "Museum": return "museum";
             default: return "general_assistant";
         }
     }

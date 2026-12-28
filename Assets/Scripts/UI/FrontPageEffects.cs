@@ -148,7 +148,7 @@ public sealed class TypedLine : MonoBehaviour
     private TMP_Text label;
     private Coroutine running;
 
-    public void Play(TMP_Text text, float delay = .4f, float charactersPerSecond = 38f)
+    public void Play(TMP_Text text, float delay = .4f, float charactersPerSecond = 38f, bool keepFirstLine = false)
     {
         label = text;
         if (running != null) StopCoroutine(running);
@@ -156,7 +156,7 @@ public sealed class TypedLine : MonoBehaviour
         // A reveal stopped part-way must never leave the line blank.
         if (label != null) label.maxVisibleCharacters = 99999;
         if (!isActiveAndEnabled || label == null) return;
-        running = StartCoroutine(Reveal(delay, charactersPerSecond));
+        running = StartCoroutine(Reveal(delay, charactersPerSecond, keepFirstLine));
     }
 
     private void OnDisable()
@@ -166,14 +166,19 @@ public sealed class TypedLine : MonoBehaviour
         if (label != null) label.maxVisibleCharacters = 99999;
     }
 
-    private IEnumerator Reveal(float delay, float speed)
+    private IEnumerator Reveal(float delay, float speed, bool keepFirstLine)
     {
         label.ForceMeshUpdate();
         int total = label.textInfo.characterCount;
         if (LumenAccessibility.ReducedMotion) { label.maxVisibleCharacters = total; yield break; }
-        label.maxVisibleCharacters = 0;
+        // A speaker line stays in place, so the bubble is never an empty box.
+        int start = 0;
+        if (keepFirstLine)
+            for (int i = 0; i < total; i++)
+                if (label.textInfo.characterInfo[i].character == '\n') { start = i + 1; break; }
+        label.maxVisibleCharacters = start;
         yield return new WaitForSecondsRealtime(delay);
-        for (float shown = 0; shown < total; shown += Time.unscaledDeltaTime * speed)
+        for (float shown = start; shown < total; shown += Time.unscaledDeltaTime * speed)
         {
             label.maxVisibleCharacters = Mathf.CeilToInt(shown);
             yield return null;

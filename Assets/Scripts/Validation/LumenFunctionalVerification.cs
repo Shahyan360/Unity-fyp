@@ -89,6 +89,8 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
             Check(mapWalk!=null&&mapWalk.accepted&&!map.IsOpen,"Choosing a place on the map starts a walk and closes the map ("+place+")");
             float mapUntil=Time.realtimeSinceStartup+70;while(mapWalk!=null&&!mapWalk.Terminal&&Time.realtimeSinceStartup<mapUntil)yield return null;
             Check(mapWalk!=null&&mapWalk.Succeeded,"Map walk arrives at "+place);
+            yield return new WaitForSecondsRealtime(.8f);
+            Check(WorldActivities.CountFor("landmarks")>=1,"Walking to Roman landmarks counts toward the activity ("+WorldActivities.CountFor("landmarks")+")");
         }
         var walk=VoiceCommandRouter.Execute("move me backward ten meters");VoiceCommandRouter.Execute("stop");yield return null;Check(!FindAnyObjectByType<VoicePlayerNavigation>().IsWalking,"Stop cancels actual visitor motor");
         yield return Load("classroom");if(finished)yield break;ExplorationNotebook.Reset();

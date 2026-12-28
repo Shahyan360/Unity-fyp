@@ -265,12 +265,13 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         Button revealWorlds = CreateButton(worldsRow, "RevealWorlds", "Choose a world", new Color(0.98f, 0.98f, 0.98f),
             Vector2.zero, Vector2.one, true);
         LumenUiStyle.FitToContent(revealWorlds, 20f, 10f, 170f);
-        TMP_Text worldsHint = CreateText(worldsRow, "WorldsHint", "Walk to a portal or pick a destination.", 15,
-            Color.white, FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineLeft);
+        // Bare text on the pale sky could not be read; it sits in a dark chip like the rest of the HUD.
+        Image hintChip = CreateImage(worldsRow, "WorldsHintChip", LumenUiStyle.Chip, true);
+        hintChip.raycastTarget = false;
+        TMP_Text worldsHint = CreateText(hintChip.transform, "WorldsHint", "Walk to a portal or pick a destination.", 14,
+            LumenUiStyle.Paper, FontStyles.Normal, Vector2.zero, Vector2.one, TextAlignmentOptions.MidlineLeft);
         worldsHint.textWrappingMode = TextWrappingModes.NoWrap;
-        // It sits on the bright sunset sky: a soft dark edge keeps it readable.
-        worldsHint.outlineWidth = 0.2f;
-        worldsHint.outlineColor = new Color32(40, 22, 60, 190);
+        LumenUiStyle.FitToContent(hintChip, 14f, 6f);
 
         // The picker hangs just below that group; HomeScenarioPanel keeps it there as text sizes change.
         scenarioPanel = canvas.gameObject.AddComponent<HomeScenarioPanel>();
@@ -651,7 +652,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         eyebrow.characterSpacing = 0.5f;
         targetText = CreateText(interaction.transform, "InteractionObjectName", "Look around", 15, Paper, FontStyles.Bold,
             Vector2.zero, Vector2.one, TextAlignmentOptions.Left);
-        interactionHint = CreateText(interaction.transform, "InteractionHint", "Aim at an exhibit or a person to begin.", 12, Muted, FontStyles.Normal,
+        interactionHint = CreateText(interaction.transform, "InteractionHint", "Aim at a person or an object to begin.", 12, Muted, FontStyles.Normal,
             Vector2.zero, Vector2.one, TextAlignmentOptions.Left);
         // The prompt grows with its text, so nothing is cut off at larger text sizes.
         foreach (TMP_Text line in new[] { eyebrow, targetText, interactionHint }) line.overflowMode = TextOverflowModes.Overflow;
@@ -825,7 +826,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         UpdateTalkButton(target);
         if (interactionHint != null)
             interactionHint.text = IsConversationTarget(target) ? "Click Talk or press E to say hello."
-                : target != null ? "Press E or ask your guide ‘What is this?’" : "Aim at an exhibit or a person to begin.";
+                : target != null ? "Press E or ask your guide ‘What is this?’" : "Aim at a person or an object to begin.";
         if (target != null)
         {
             targetText.text = target.GetDisplayName();

@@ -202,6 +202,15 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
 - **Microphone pill:** with the largest text at 1024×768 it covered the exhibit card in the classroom. It now moves beside the card, or above it when there is no room.
 - **Museum:** the activity list did not appear, because the museum's HUD uses the name "Museum", which the scenario lookup did not recognise. Fixed in Round 44.
 - **Activity list:** with the largest text on small screens its header spilled past its box (the functional suite caught this in Round 42). The card now sizes to its text and no longer stretches across the top-left column.
+- **Museum progress:** museum visits were saved to the account as "general_assistant", so "worlds explored" could not reach 4 of 4. Seen in Round 44 after visiting the café and the museum (the account showed 1/4). The scenario lookup now knows the name "Museum", which also fixes the activity list at the root.
+- **Signing out:** the form kept the green "Welcome, …" line and reopened on "Create account". It now says you are signed out and opens on "Sign in".
+- **Sign-in form:** the password box showed the sign-up rule ("8+ characters, not only letters"). It now just says "Password" when signing in.
+- **Account summary:** a short line under the numbers now says what fills them in, or that progress is saved after every visit.
+- **Greeting bubble:** for the first half-second it was an empty white box. The "Adam · Your guide" line now shows at once, and only the message types out.
+- **Hint wording:** the interaction card said "Aim at an exhibit or a person" in every world, including the café and Rome. It now says "a person or an object".
+- **About:** the faint "About ›" box is now a dark "What is Embodied AI? ›" pill on the "Pick a place" line, readable even when the guide stands behind it. The About page now covers all four worlds, the "Things to do" lists and the local model.
+- **Home hint:** now on a dark chip, so it no longer turns pale against the sky.
+- **Arena:** checked in the Round 46 studio capture. The two fighters wear the guard's and the worker's costumes, so neither looks like Aurelius any more; the old look-alike note is removed.
 
 ### Checks
 - **Sign up and sign in**, against a separate service with a temporary data folder:
@@ -212,26 +221,32 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
   - Sign out: 200; the old token is then refused (401).
   - Wrong password: 401.
   - Sign in with the email in different capitals: 200.
+- **Accounts in the game itself** (Round 44, real mouse and keyboard, isolated profile, temporary data folder):
+  - Create account: the tab changed to the name and the summary opened.
+  - Sign out, then a wrong password: "That email and password don't match an account."
+  - Right password with Enter: signed in, and the front page said "Welcome back, Sana."
+  - After a café visit with an order: 1/4 worlds, 2 conversations, 1-day streak. After the museum it still said 1/4, which is how the museum bug above was found.
+- **Café in the game** (Round 44): ordered a cappuccino and a croissant, collected order #564, and the list showed 2 of 5. Two guests walked to the counter and ordered during the visit (game log).
 - **Café queue,** in the game log (Round 42): a guest walked 8.9 m to the counter and ordered within 45 s of arrival.
 - **Functional suite,** Round 43: 387 checks, 0 failures, 0 overflowing labels. This includes the new checks for the classroom and café activities and for Practice. Round 42 had one failure: the activity header overflowed at the largest text.
-- **Builds:** Rounds 39 to 44 compiled with 0 errors.
+- **Live characters suite,** Round 44: passed, 372 checks, 0 failures (local model lumen-qwen3.5-2b-text, Kokoro voices).
+- **Functional suite,** Round 45: 387 checks, 1 failure. The new check that walking to a Roman landmark counts toward "Things to do" failed: the market stalls are built a few seconds after the list looked for landmarks. The list now looks again every few seconds.
+- **Functional suite,** Round 46: 388 checks, 0 failures, 0 overflowing labels. The landmark check passed (2 landmarks counted after the map walk to the market).
+- **Builds:** Rounds 39 to 46 compiled with 0 errors.
 - **Backend tests:** 197 passed.
 
 ## Known issues and limits
 
 Seen in testing:
 - **Back to the museum by itself.** Once, after "‹ Worlds" from the museum, the game went back into the museum about 3 s after reaching the courtyard, with no input. It did not happen again on a second try; the cause was not found.
-- **Look-alike gladiator.** A gladiator in the arena shares Aurelius' costume, so the two are easy to confuse.
 - **First voice right after start-up.** In the suites a question arrives seconds after the backend starts, while Kokoro is still loading: the first voice took 12.5 s in Round 35. In normal use the front page covers this time; it is untested with a real visitor.
 - The first sound still comes 0.7 to 3.8 s after a complete reply in the game (table above). The GPU is shared with the 3D world; the lower frame rate before the first sound helps but does not remove it. In normal play, sentences are spoken while the reply is still streaming, which this check does not measure.
 - The first reply after start-up waits for the voice to finish loading (about 3.8 s in Round 30) instead of using the Windows voice.
 - The cold first answer took 17.7 s in Round 27. The backend now loads the model at start; this is **untested in a cold state**, because the model stayed loaded on this PC's Ollama between runs.
 - The world behind Settings could not be dimmed: a full-screen veil rendered only inside the drawer, cause not found. Instead the drawer is opaque and opening it closes the chat.
 - The specimen cases have no glass: a transparent URP material rendered opaque.
-- The home hint stays pale on the sky. The white text and dark edge added in Round 25 made no visible difference; cause not found.
 - The Pictures setting is saved between sessions. Test questions that ask for no pictures turn it off, so captures show "off".
 - In the functional suite the front-page tabs are captured 0.3 s after a click, during the entrance animation, so buttons look faded in those captures only.
-- Pale lanterns can pass behind the home hint.
 - The classroom exhibit caption on the blackboard is partly hidden by the 3D model in front of it.
 
 Not tested:
