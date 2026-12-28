@@ -115,9 +115,60 @@ Out of 10, from the captures of Rounds 27 to 30. These are my own judgments agai
 
 Nothing is at 10. The largest remaining gaps are art detail in Rome and the classroom, and the voice delay on longer replies.
 
+## Later on 28 December: faster replies, a calmer look, hands-on play
+
+### Faster local replies (the answer is still written by the local model)
+
+| Step | Before | After |
+|---|---|---|
+| Reading the prompt (player closed, warm model) | 1.5–1.9 s for 526–622 tokens | 0.17–0.18 s |
+| First text (player closed) | 1.2–3.1 s | 0.26–0.42 s (0.66 s for the first question) |
+| Full one-to-two-sentence reply (player closed) | 2.6–4.0 s | 1.0–1.1 s |
+| Rome answer in the game (Round 30 player) | 6.10 s | 2.63 s, then 2.41 s |
+| First sound after the question, streamed, in the game (Round 31) | not measured before | Rome 0.30 s, museum 0.12 s, classroom 0.13 s |
+
+What changed:
+- **Reused system prompt.** Each guide's system prompt is now identical from question to question. Ollama keeps its reading of it and starts after about 0.2 s. The backend reads the five main guides' prompts at start-up and again after each answer. Everything that changes per question goes into the visitor's message: notes, the world state trimmed to what affects an answer, and visitor facts.
+- **Voice starts early.** It starts on the first clause: at a comma, or before a joining word after six words. Short exhibit answers now stream to the voice as they are written. Answers checked against a known fact (Rome aqueducts, Moon phases and others) still wait for the whole sentence, so a wrong first sentence is never shown or spoken.
+- **Instant acknowledgement.** For a real question, a guide first says a short line in their own voice, such as "Good question." or "Let me see.". There are three lines per guide, rotated. The lines are voiced at start-up and played from the cache in 0 ms. They are sent only once they are cached, and never during role-play practice or for small talk. The text answer does not change.
+- **GPU sharing.** Voicing lines ahead of time pauses while an answer is being written, because the model and the voice share one GPU.
+- **Timing logs.** The backend log gives first-token, first-voice-text and synthesis times for every answer (`[timing]` lines).
+- **Measuring what players hear.** The acceptance check now also measures the time from the question to the first sound, with clauses voiced as they stream, as in the chat window.
+
+Voice options: Gemini speech (free tier, already supported as "hybrid") reads a complete answer and so starts no sooner than Kokoro. Unofficial free voice services were not used, because of their terms. Kokoro on this PC's GPU stays the voice. Without the player running it takes 0.6–1.0 s for the first clause. In the game it takes 0.6–2.5 s, because the 3D world shares the GPU.
+
+### Calmer, more elegant look
+
+- **Front page.** The coloured tint and moving colour fields are gone; the world shows in its own colours behind a quiet graphite fade. The headline is in two tones of white instead of a gradient, with a white primary button and frosted secondary buttons. Labels are in sentence case, and the card arrows and tags are neutral.
+- **Shared style for every world.** Panels and chips are neutral graphite instead of violet. Primary buttons (Chat, Send, Choose a world) are white with dark text, and body text is near-white instead of cream. Each world keeps its colour only as a small dot.
+- **Hub and chat.**
+  - "Adam · Your guide" replaces "ADAM / YOUR COMPANION".
+  - World names are in title case ("Courtyard", "Ancient Rome").
+  - Names in the transcript are white and grey instead of blue and orange.
+  - The caption reads "Aurelius is speaking…".
+  - The chat panel is fully opaque.
+  - The hub transcript has more room (the scroll hint was removed).
+- **World picker.** Solid graphite cards with a faint edge and one coloured dot. Before, a coloured outline showed through every card.
+
+### Found by playing the game (real mouse and keyboard, isolated profile)
+
+| Found | Fix |
+|---|---|
+| A passer-by in Rome walked into the camera; a face filled the screen | Ambient people no longer pick a spot within 2.6 m of the visitor, and stop if they walk towards them |
+| Visitors could walk onto the museum's tabletop miniatures and stand inside them | Each collection display has a solid case, also used by the guides' paths |
+| Hub transcript showed about 3 lines, so your own question scrolled away | Hint removed; about 4 lines now |
+| Coloured labels in the world picker, exhibit toolbar and objective card | Neutral, as above |
+| Generic "Guide:" and "Assistant:" names in the hub transcript | The guide's own name |
+
+Results after these changes: Round 35, 0 compile errors. Functional suite: 382 checks, 0 failures, 0 overflowing labels. Live characters suite: 0 failures, 82 views, 0 invalid materials. Backend tests: 197 passed. Round 35 live timings: first sound after the question was 0.13 s in the museum and classroom. In Rome it was 3.27 s, because that acknowledgement was not voiced yet; the backend now skips uncached lines. That last change is **not yet re-measured in the game**.
+
 ## Known issues and limits
 
 Seen in testing:
+- **Back to the museum by itself.** Once, after "‹ Worlds" from the museum, the game went back into the museum about 3 s after reaching the courtyard, with no input. It did not happen again on a second try; the cause was not found.
+- **Café arrival.** A bright strip under the café front's awning crosses the top of the arrival view.
+- **Look-alike gladiator.** A gladiator in the arena shares Aurelius' costume, so the two are easy to confuse.
+- **First voice right after start-up.** In the suites a question arrives seconds after the backend starts, while Kokoro is still loading: the first voice took 12.5 s in Round 35. In normal use the front page covers this time; it is untested with a real visitor.
 - The first sound still comes 0.7 to 3.8 s after a complete reply in the game (table above). The GPU is shared with the 3D world; the lower frame rate before the first sound helps but does not remove it. In normal play, sentences are spoken while the reply is still streaming, which this check does not measure.
 - The first reply after start-up waits for the voice to finish loading (about 3.8 s in Round 30) instead of using the Windows voice.
 - The cold first answer took 17.7 s in Round 27. The backend now loads the model at start; this is **untested in a cold state**, because the model stayed loaded on this PC's Ollama between runs.
