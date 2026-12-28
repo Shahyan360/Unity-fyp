@@ -395,9 +395,11 @@ def register_neural_voice(app):
             from personas import HOST_LINES, THINKING_LINES
         except Exception:
             return
-        # The short acknowledgements first: one can be needed at the first question.
-        lines = [(text, KOKORO_VOICES[character], kokoro_speed_for(character))
-                 for character, texts in THINKING_LINES.items() if character in KOKORO_VOICES for text in texts]
+        # The short acknowledgements first, each guide's first line before any second
+        # line: a guide's first question uses its first line.
+        thinking = [(character, texts) for character, texts in THINKING_LINES.items() if character in KOKORO_VOICES]
+        lines = [(texts[turn], KOKORO_VOICES[character], kokoro_speed_for(character))
+                 for turn in range(max(len(texts) for _, texts in thinking)) for character, texts in thinking if turn < len(texts)]
         for character, texts in HOST_LINES.items():
             if character in KOKORO_VOICES:
                 lines += [(text, KOKORO_VOICES[character], kokoro_speed_for(character)) for text in texts]

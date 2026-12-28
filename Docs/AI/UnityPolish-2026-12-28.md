@@ -160,7 +160,7 @@ Voice options: Gemini speech (free tier, already supported as "hybrid") reads a 
 | Coloured labels in the world picker, exhibit toolbar and objective card | Neutral, as above |
 | Generic "Guide:" and "Assistant:" names in the hub transcript | The guide's own name |
 
-Results after these changes: Round 35, 0 compile errors. Functional suite: 382 checks, 0 failures, 0 overflowing labels. Live characters suite: 0 failures, 82 views, 0 invalid materials. Backend tests: 197 passed. Round 35 live timings: first sound after the question was 0.13 s in the museum and classroom. In Rome it was 3.27 s, because that acknowledgement was not voiced yet; the backend now skips uncached lines. That last change is **not yet re-measured in the game**.
+Results after these changes: Round 35, 0 compile errors. Functional suite: 382 checks, 0 failures, 0 overflowing labels. Live characters suite: 0 failures, 82 views, 0 invalid materials. Backend tests: 197 passed. Round 35 live timings: first sound after the question was 0.13 s in the museum and classroom. In Rome it was 3.27 s, because that acknowledgement was not voiced yet. The backend now skips uncached lines and voices each guide's first line before any second ones. Re-measured on Round 35 with that backend (run r35c): first sound after the question 0.16 s in Rome, 0.12 s in the museum and 0.13 s in the classroom (single samples). Without the acknowledgement (run r35b, before the reordering), Rome's first sound was 8.80 s, because a fact-checked answer is voiced only once the whole sentence is written.
 
 ## Known issues and limits
 
