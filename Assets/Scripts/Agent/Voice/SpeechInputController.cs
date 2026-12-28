@@ -30,7 +30,9 @@ public sealed class SpeechInputController:MonoBehaviour
     private int lastPosition=-1;private float lastCaptureAt;
     private readonly float[] frame=new float[320],pre=new float[4800];
     private readonly List<float> utterance=new List<float>(200000);
-    private struct Capture {public byte[] wav;public bool forced;}
+    private struct Capture {public byte[] wav;public bool forced;public int tries;}
+    private const string SpeechWarming="Speech is warming up… one moment",SpeechUnreachable="Can't reach the speech service. Is it running?";
+    private float speechFailedAt=-100f;
     private readonly Queue<Capture> pending=new Queue<Capture>();
     private UnityWebRequest active;
     private TMP_Text statusText;private GameObject statusCanvas;private Image statusDot;private float heardAt=-100f;
@@ -251,7 +253,16 @@ public sealed class SpeechInputController:MonoBehaviour
             if(request.responseCode==429){pending.Enqueue(capture);yield return new WaitForSecondsRealtime(.3f);}
             else if(request.result==UnityWebRequest.Result.Success&&result!=null)
             {if(!string.IsNullOrWhiteSpace(result.text))AcceptTranscript(result.text,capture.forced);state="Listening";}
-            else state=result!=null&&!string.IsNullOrWhiteSpace(result.error)?result.error:"Speech service unavailable. Start the backend and check microphone access.";
+            else if((request.result==UnityWebRequest.Result.ConnectionError||request.responseCode==0||request.responseCode==503)&&capture.tries<1)
+            {
+                // Right after start-up the service can be busy loading its models: try the same words once more.
+                capture.tries++;state=SpeechWarming;yield return new WaitForSecondsRealtime(2f);pending.Enqueue(capture);
+            }
+            else
+            {
+                string reason=result!=null&&!string.IsNullOrWhiteSpace(result.error)?result.error:"";
+                state=reason.Length>0&&reason.Length<=60?reason:SpeechUnreachable;speechFailedAt=Time.unscaledTime;
+            }
         }
         recognizing=false;
         if(!voiced&&pending.Count==0)FindAnyObjectByType<SpeechOutputController>()?.SetListeningDucked(false);
@@ -284,7 +295,10 @@ public sealed class SpeechInputController:MonoBehaviour
     private string PillText(bool on,string hint)
     {
         string current=state??"";
-        bool problem=current.StartsWith("No microphone")||current.StartsWith("Microphone unavailable")||current.StartsWith("Speech service")||current.Contains("unavailable");
+        // A failed request is not a lasting fault: after a few seconds the pill invites the next try.
+        if((current==SpeechUnreachable||current==SpeechWarming&&!recognizing&&pending.Count==0)&&Time.unscaledTime-speechFailedAt>10f&&!recognizing){state=current=listening?"Listening":"Microphone off";}
+        if(current==SpeechWarming){if(statusDot!=null)statusDot.color=LumenUiStyle.Mute;return current;}
+        bool problem=current.StartsWith("No microphone")||current.StartsWith("Microphone unavailable")||current.StartsWith("Speech service")||current==SpeechUnreachable||current.Contains("unavailable");
         if(statusDot!=null)statusDot.color=problem?LumenUiStyle.Alert:on?LumenUiStyle.Ready:LumenUiStyle.Mute;
         if(problem)return current.Length>64?current.Substring(0,61)+"…":current;
         if(!string.IsNullOrEmpty(lastHeard)&&Time.unscaledTime-heardAt<6f)return "Heard: “"+(lastHeard.Length>26?lastHeard.Substring(0,24)+"…":lastHeard)+"”";

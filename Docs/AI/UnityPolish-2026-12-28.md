@@ -210,6 +210,7 @@ Results after these changes: Round 35, 0 compile errors. Functional suite: 382 c
 - **Hint wording:** the interaction card said "Aim at an exhibit or a person" in every world, including the café and Rome. It now says "a person or an object".
 - **About:** the faint "About ›" box is now a dark "What is Embodied AI? ›" pill on the "Pick a place" line, readable even when the guide stands behind it. The About page now covers all four worlds, the "Things to do" lists and the local model.
 - **Home hint:** now on a dark chip, so it no longer turns pale against the sky.
+- **Microphone right after start-up** (reported from your own play on Round 47): the pill said "Speech service unavailable…", cut off. The game log showed two speech requests and several status checks timing out together. The service was overloaded while its models warmed up. Afterwards a test clip was transcribed in 18 ms. Round 48 now retries the same words once after 2 s and says "Speech is warming up… one moment" meanwhile. If it still fails, the pill says "Can't reach the speech service. Is it running?" in full, then clears after 10 s so you can try again. Compiled with 0 errors; **not yet tried with a real microphone**.
 - **Arena:** checked in the Round 46 studio capture. The two fighters wear the guard's and the worker's costumes, so neither looks like Aurelius any more; the old look-alike note is removed.
 
 ### Checks
