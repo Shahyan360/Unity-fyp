@@ -30,6 +30,16 @@ public sealed class AgentAnimator : MonoBehaviour
     private bool human;
     private AudioSource speech;
     private AmbientNpcRoutine ambientRoutine;
+    // Conversational body language layered on top of the clips.
+    private Transform chest, leftForearm, rightForearm, leftHand, rightHand, leftUpperArm, rightUpperArm;
+    private Transform leftEye, rightEye;
+    private Quaternion leftEyeRest, rightEyeRest;
+    private float previousBeat, leftPulse, rightPulse, nodPulse;
+    private bool nextBeatLeft;
+    private float nextSaccade, saccadeYaw, saccadePitch, eyeYaw, eyePitch;
+    private float glanceUntil, glanceYaw, glancePitch;
+    private float nextListenNod, listenNodStarted = -10f;
+    private float talkBlend, phase;
 
     private void Awake() { RefreshVisual(); }
 
@@ -79,6 +89,27 @@ public sealed class AgentAnimator : MonoBehaviour
             foreach (Transform item in GetComponentsInChildren<Transform>())
                 if (item.name.Equals("head", System.StringComparison.OrdinalIgnoreCase)) { head = item; break; }
         if (head != null) headRest = head.localRotation;
+        chest = leftForearm = rightForearm = leftHand = rightHand = leftUpperArm = rightUpperArm = leftEye = rightEye = null;
+        if (human)
+        {
+            chest = animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+            leftUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm); rightUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            leftForearm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm); rightForearm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand); rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye); rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+        }
+        if ((leftEye == null || rightEye == null) && head != null)
+            foreach (Transform item in head.GetComponentsInChildren<Transform>())
+            {
+                string n = item.name.ToLowerInvariant().Replace(" ", "").Replace("_", "");
+                if (leftEye == null && (n.EndsWith("leye") || n.EndsWith("lefteye") || n == "eyel" || n == "eyeleft")) leftEye = item;
+                else if (rightEye == null && (n.EndsWith("reye") || n.EndsWith("righteye") || n == "eyer" || n == "eyeright")) rightEye = item;
+            }
+        if (leftEye != null) leftEyeRest = leftEye.localRotation;
+        if (rightEye != null) rightEyeRest = rightEye.localRotation;
+        phase = Random.Range(0f, 50f);
+        nextSaccade = Time.unscaledTime + Random.Range(.4f, 1.6f);
+        nextListenNod = Time.unscaledTime + Random.Range(1.5f, 3f);
         if (statusLight == null) statusLight = GetComponentInChildren<Light>();
         face = GetComponent<CharacterFacialAnimation>();
         if (face == null) face = gameObject.AddComponent<CharacterFacialAnimation>();
@@ -178,17 +209,49 @@ public sealed class AgentAnimator : MonoBehaviour
             nextViewerLookup = Time.unscaledTime + 1f;
             if (Camera.main != null) viewer = Camera.main.transform;
         }
-        bool talking = speech != null ? speech.isPlaying : Time.unscaledTime < speakingUntil;
-        float nod = Time.unscaledTime < actionUntil && activeAction == "nod" ? Mathf.Sin(Time.unscaledTime * 7f) * 5f : talking ? Mathf.Sin(Time.unscaledTime * 2.4f) * 1.3f : 0f;
+        float now = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+        bool talking = speech != null ? speech.isPlaying : now < speakingUntil;
+        talkBlend = Mathf.MoveTowards(talkBlend, talking ? 1f : 0f, dt * 2.2f);
+        float t = now + phase;
+
+        // Stressed syllables from the voice drive nods and alternating hand beats,
+        // so the body moves with the words rather than on a fixed sine.
+        float beat = face != null ? face.Beat : 0f;
+        float energy = face != null ? face.SpeechEnergy : 0f;
+        if (talking && beat > previousBeat + .18f)
+        {
+            nodPulse = Mathf.Max(nodPulse, beat);
+            if (Random.value < .7f) nextBeatLeft = !nextBeatLeft;
+            if (nextBeatLeft) leftPulse = Mathf.Max(leftPulse, beat); else rightPulse = Mathf.Max(rightPulse, beat * .85f);
+        }
+        previousBeat = beat;
+        nodPulse = Mathf.MoveTowards(nodPulse, 0f, dt * 3.2f);
+        leftPulse = Mathf.MoveTowards(leftPulse, 0f, dt * 1.7f);
+        rightPulse = Mathf.MoveTowards(rightPulse, 0f, dt * 1.7f);
+
+        float nod = 0f;
+        if (now < actionUntil && activeAction == "nod") nod = Mathf.Sin(now * 7f) * 5f;
+        else if (talkBlend > 0f) nod = (nodPulse * nodPulse * 5.5f + Mathf.Sin(t * .71f) * 1.1f) * talkBlend;
+        // While the visitor speaks the guide gives small, irregular listening nods.
+        if (listening && !talking && now >= nextListenNod) { listenNodStarted = now; nextListenNod = now + Random.Range(2.6f, 5.5f); }
+        float listenNod = now - listenNodStarted < .7f ? Mathf.Sin((now - listenNodStarted) / .7f * Mathf.PI) * 4f : 0f;
+        // A slow conversational drift of the head and upper body so nobody stands frozen.
+        float driftYaw = (Mathf.Sin(t * .53f) * 3.2f + Mathf.Sin(t * 1.31f) * 1.1f) * (.35f + .65f * talkBlend);
+        float driftRoll = Mathf.Sin(t * .43f) * (1f + 1.4f * talkBlend);
+
         float yaw = 0f;
         float pitch = 0f;
-        float gazeStep = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 5f);
+        float gazeStep = 1f - Mathf.Exp(-dt * 5f);
+        bool facingViewer = false;
+        Vector3 toViewer = Vector3.zero;
         if (viewer != null && speed < 0.18f)
         {
-            Vector3 direction = transform.InverseTransformDirection(viewer.position - head.position);
+            toViewer = viewer.position - head.position;
+            Vector3 direction = transform.InverseTransformDirection(toViewer);
             float distance = direction.magnitude;
             if (distance < 6f && direction.z > 0f)
             {
+                facingViewer = true;
                 yaw = Mathf.Clamp(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, -28f, 28f) * (listening ? 0.9f : 0.65f);
                 pitch = -Mathf.Clamp(Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg, -15f, 15f);
             }
@@ -197,10 +260,76 @@ public sealed class AgentAnimator : MonoBehaviour
         if(!human||animator==null||!animator.enabled||animator.runtimeAnimatorController==null)head.localRotation=headRest;
         // Ease the gaze so the head turns naturally instead of snapping at the 6 m edge.
         gazeYaw=Mathf.Lerp(gazeYaw,yaw,gazeStep);gazePitch=Mathf.Lerp(gazePitch,pitch,gazeStep);
+        if (chest != null && speed < 0.2f)
+            chest.rotation = Quaternion.AngleAxis(driftYaw * .45f + gazeYaw * .18f, transform.up) * Quaternion.AngleAxis(nod * .25f, transform.right) * chest.rotation;
         // Source head bones have different local axes. Apply gaze around the
         // companion's world axes rather than rolling a source-specific bone.
-        head.rotation=Quaternion.AngleAxis(gazeYaw,transform.up)*Quaternion.AngleAxis(gazePitch+nod,transform.right)*
-            Quaternion.AngleAxis(listening?2f:0f,transform.forward)*head.rotation;
+        float headYaw = gazeYaw + driftYaw * .6f;
+        float headPitch = gazePitch + nod + listenNod;
+        head.rotation=Quaternion.AngleAxis(headYaw,transform.up)*Quaternion.AngleAxis(headPitch,transform.right)*
+            Quaternion.AngleAxis((listening?2.5f:0f)+driftRoll,transform.forward)*head.rotation;
+
+        if (human && speed < 0.2f && talkBlend > 0f)
+        {
+            float lift = talkBlend * (3.5f + energy * 6f);
+            Gesture(leftUpperArm, leftForearm, leftHand, lift + leftPulse * 16f + Mathf.Sin(t * 1.7f) * 2f, leftPulse * 5f);
+            Gesture(rightUpperArm, rightForearm, rightHand, lift + rightPulse * 16f + Mathf.Sin(t * 1.9f + 1.3f) * 2f, rightPulse * 5f);
+        }
+        Eyes(now, talking, facingViewer, toViewer, headYaw, headPitch);
+    }
+
+    /// <summary>Flexes the elbow so the hand rises toward the listener, plus a little shoulder lift.</summary>
+    private void Gesture(Transform upper, Transform fore, Transform hand, float elbow, float shoulder)
+    {
+        if (fore == null || hand == null) return;
+        Vector3 up = transform.up, front = transform.forward;
+        if (upper != null && shoulder > .01f)
+        {
+            Vector3 arm = (fore.position - upper.position).normalized;
+            Vector3 axis = Vector3.Cross(arm, front);
+            if (axis.sqrMagnitude > .01f) upper.rotation = Quaternion.AngleAxis(shoulder, axis.normalized) * upper.rotation;
+        }
+        Vector3 f = (hand.position - fore.position).normalized;
+        Vector3 aim = Vector3.Cross(f, (front * .7f + up * .7f).normalized);
+        if (aim.sqrMagnitude > .01f) fore.rotation = Quaternion.AngleAxis(Mathf.Clamp(elbow, -6f, 26f), aim.normalized) * fore.rotation;
+    }
+
+    /// <summary>Eyes lead the head: they hold on the visitor with tiny saccades, and glance aside while thinking.</summary>
+    private void Eyes(float now, bool talking, bool facingViewer, Vector3 toViewer, float headYaw, float headPitch)
+    {
+        if (leftEye == null && rightEye == null) return;
+        if (now >= nextSaccade)
+        {
+            float oldYaw = saccadeYaw;
+            saccadeYaw = Random.Range(-2.6f, 2.6f); saccadePitch = Random.Range(-1.6f, 1.4f);
+            nextSaccade = now + (talking ? Random.Range(.5f, 1.8f) : Random.Range(.9f, 2.8f));
+            // Speakers look away briefly while forming a thought.
+            if (talking && Random.value < .2f)
+            {
+                glanceUntil = now + Random.Range(.5f, 1.1f);
+                glanceYaw = Random.value < .5f ? -9f : 9f; glancePitch = Random.Range(-5f, 3f);
+                if (face != null) { face.BlinkSoon(); face.SetGazeDown(glancePitch < -2f ? .6f : 0f); }
+            }
+            else if (face != null && Mathf.Abs(saccadeYaw - oldYaw) > 4f) face.BlinkSoon();
+        }
+        bool glancing = now < glanceUntil;
+        if (!glancing && face != null) face.SetGazeDown(0f);
+        Vector3 headFacing = Quaternion.AngleAxis(headYaw, transform.up) * Quaternion.AngleAxis(headPitch, transform.right) * transform.forward;
+        float wantYaw = saccadeYaw + (glancing ? glanceYaw : 0f), wantPitch = saccadePitch + (glancing ? glancePitch : 0f);
+        if (facingViewer)
+        {
+            Vector3 local = Quaternion.Inverse(Quaternion.LookRotation(headFacing, transform.up)) * toViewer;
+            wantYaw += Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            wantPitch += -Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
+        }
+        wantYaw = Mathf.Clamp(wantYaw, -15f, 15f); wantPitch = Mathf.Clamp(wantPitch, -10f, 10f);
+        // Saccades are fast; ease only a little so the eyes do not tremble.
+        float step = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 22f);
+        eyeYaw = Mathf.Lerp(eyeYaw, wantYaw, step); eyePitch = Mathf.Lerp(eyePitch, wantPitch, step);
+        Vector3 headRight = Vector3.Cross(transform.up, headFacing).normalized;
+        Quaternion turn = Quaternion.AngleAxis(eyeYaw, transform.up) * Quaternion.AngleAxis(eyePitch, headRight);
+        if (leftEye != null) { leftEye.localRotation = leftEyeRest; leftEye.rotation = turn * leftEye.rotation; }
+        if (rightEye != null) { rightEye.localRotation = rightEyeRest; rightEye.rotation = turn * rightEye.rotation; }
     }
 
     private void OnDisable() { EndSpeech(); }

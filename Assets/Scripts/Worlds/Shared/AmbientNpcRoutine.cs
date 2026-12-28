@@ -30,6 +30,36 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
     private bool allowSeated;
     private string activeClip;
     private string activity = "idle";
+    // Café guests take turns going up to the counter; one at a time, every so often.
+    private static float counterFreeAt;
+    private static bool counterWarned;
+    private int orderStage;
+    private float orderStageUntil;
+    private Vector3 counterPoint;
+    private AmbientNpcRoutine baristaRoutine;
+    private Transform baristaTransform;
+    private float nextCall;
+    private TMPro.TextMeshPro caption;
+    private float captionUntil;
+    private static readonly string[] CafeOrders =
+    {
+        "A flat white, please.", "Could I get a mint tea?", "One croissant and a latte, thanks.",
+        "An iced coffee to take away.", "A hot chocolate, please.", "Just an espresso, thank you."
+    };
+    private static readonly string[] BaristaReplies = { "Coming right up!", "Sure, two minutes.", "Lovely choice.", "Anything else?" };
+    private static readonly string[] VendorCalls =
+    {
+        "Fresh figs! Sweet as honey!", "Olive oil from Campania!", "Bread, still warm!", "Fine wool, best price in Rome!",
+        "Amphorae! Strong and sealed!", "Garum! The real thing!"
+    };
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetQueue() { counterFreeAt = 0f; counterWarned = false; }
+
+    // Busy only while really serving someone or talking with the visitor, not during idle tidying.
+    private float servingUntil;
+    private bool orderLogged;
+    public bool Busy => Time.time < servingUntil;
 
     public void Configure(string role, bool wander, float radius, int seed)
     {
@@ -47,12 +77,17 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         CacheBones();
         TryRegisterOnNavMesh();
         nextDecision = Time.time + RandomRange(0.5f, 2.5f);
+        nextCall = Time.time + RandomRange(4f, 12f);
+        // The first guest heads to the counter soon after the visitor arrives.
+        if (isCafeGuest && canWander && counterFreeAt <= 0f) counterFreeAt = Time.time + RandomRange(6f, 10f);
     }
 
     public void ReactToConversation(float seconds=4.2f)
     {
+        if (orderStage != 0) EndOrder();
         activity = "talk";
         actionUntil = Mathf.Max(actionUntil,Time.time+Mathf.Clamp(seconds,.8f,90f));
+        servingUntil = actionUntil;
         nextDecision = actionUntil;
         if(agent!=null&&agent.enabled&&agent.isOnNavMesh)agent.isStopped=true;
         TryPlay(isBarista ? new[] { "talk", "wave", "gesture", "idle" } : new[] { "talk", "wave", "gesture", "sit", "idle" });
@@ -66,6 +101,7 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
     {
         activity = ready ? "serve" : "work";
         actionUntil = Time.time + (ready ? 3.2f : 5f);
+        servingUntil = actionUntil;
         nextDecision = actionUntil;
         TryPlay(ready ? new[] { "serve", "work", "gesture", "talk", "idle" } : new[] { "work", "serve", "gesture", "talk", "idle" });
     }
@@ -89,6 +125,9 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
             nextNavMeshRecovery = Time.time + 0.75f;
             TryRegisterOnNavMesh();
         }
+        UpdateCaption();
+        if (orderStage != 0 && UpdateOrder()) { AnimateProceduralFallback(); return; }
+        if (isBarista && !isCafeGuest && Time.time >= nextCall) CallOut();
         bool walking = false;
         if (agent != null && agent.enabled && agent.isOnNavMesh)
         {
@@ -117,6 +156,7 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         nextDecision = Time.time + RandomRange(3.4f, 7.2f);
         if (isCafeGuest)
         {
+            if (canWander && Time.time >= counterFreeAt && random.NextDouble() < .45 && StartOrder()) return;
             int choice = random.Next(0, 4);
             if (choice == 0) { activity = "eat"; TryPlay(new[] { "eat", "drink", "sit", "idle" }); }
             else if (choice == 1) { activity = "look"; TryPlay(new[] { "look", "sit", "idle" }); }
@@ -170,6 +210,155 @@ public sealed class AmbientNpcRoutine : MonoBehaviour
         if (PlanarDistanceToViewer(hit.position) < 2.6f) return false;
         TryPlay(new[] { "walk", "walk forward", "idle" });
         return agent.SetDestination(hit.position);
+    }
+
+    // ---- Café counter visits ----
+
+    private bool StartOrder()
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh) { NoteOrder("not on the walking area"); return false; }
+        var chef = GameObject.Find("Cafe_Chef");
+        if (chef == null) { NoteOrder("no barista"); return false; }
+        baristaTransform = chef.transform;
+        baristaRoutine = chef.GetComponent<AmbientNpcRoutine>();
+        // Leave the barista alone while the visitor is talking or being served.
+        if (baristaRoutine != null && baristaRoutine.Busy) { NoteOrder("barista busy"); counterFreeAt = Time.time + 8f; return false; }
+        // The barista faces the customers across the counter: stand on that side, never behind it.
+        Vector3 front = baristaTransform.position + baristaTransform.forward * 1.8f;
+        if (!NavMesh.SamplePosition(front, out NavMeshHit hit, 1.2f, NavMesh.AllAreas) ||
+            Vector3.Dot(hit.position - baristaTransform.position, baristaTransform.forward) < 1f)
+        {
+            if (!counterWarned) { counterWarned = true; Debug.Log("[Cafe queue] no walkable spot in front of the counter"); }
+            counterFreeAt = Time.time + 30f;
+            return false;
+        }
+        if (PlanarDistanceToViewer(hit.position) < 1.3f) { NoteOrder("visitor at the counter"); counterFreeAt = Time.time + 6f; return false; }
+        counterPoint = hit.position;
+        if (!agent.SetDestination(counterPoint)) { NoteOrder("no route"); return false; }
+        agent.isStopped = false;
+        orderStage = 1;
+        orderStageUntil = Time.time + 25f;
+        counterFreeAt = Time.time + 60f;
+        activity = "queue";
+        TryPlay(new[] { "walk", "walk forward", "idle" });
+        Debug.Log("[Cafe queue] " + name + " heads to the counter (" + Vector3.Distance(transform.position, counterPoint).ToString("0.0") + " m)");
+        return true;
+    }
+
+    /// <summary>Walk up, order, wait, walk back. Returns true while it owns the body.</summary>
+    private bool UpdateOrder()
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh) { EndOrder(); return false; }
+        if (animator != null) animator.speed = agent.velocity.sqrMagnitude > .05f ? Mathf.Clamp(agent.velocity.magnitude / 1.35f, .65f, 1.35f) : 1f;
+        if (orderStage == 1)
+        {
+            bool arrived = !agent.pathPending && agent.remainingDistance <= Mathf.Max(.35f, agent.stoppingDistance + .1f);
+            if (!arrived && Time.time < orderStageUntil)
+            {
+                if (agent.velocity.sqrMagnitude > .05f) TryPlay(new[] { "walk", "walk forward", "idle" });
+                if (IsWalkingIntoViewer()) { agent.ResetPath(); EndOrder(); }
+                return true;
+            }
+            if (!arrived) { Debug.Log("[Cafe queue] " + name + " gave up on the way, " + agent.remainingDistance.ToString("0.0") + " m short"); EndOrder(); return false; }
+            agent.ResetPath();
+            orderStage = 2;
+            orderStageUntil = Time.time + 6.5f;
+            activity = "talk";
+            TryPlay(new[] { "talk", "gesture", "idle" });
+            Say(CafeOrders[random.Next(CafeOrders.Length)], 3f);
+            Debug.Log("[Cafe queue] " + name + " ordered at the counter");
+            baristaRoutine?.ReactToOrder();
+            if (baristaRoutine != null) baristaRoutine.StartCoroutine(baristaRoutine.ReplyLater(1.8f));
+            return true;
+        }
+        if (orderStage == 2)
+        {
+            if (baristaTransform != null)
+            {
+                Vector3 look = baristaTransform.position - transform.position; look.y = 0f;
+                if (look.sqrMagnitude > .01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), Time.deltaTime * 4f);
+            }
+            if (Time.time < orderStageUntil) return true;
+            orderStage = 3;
+            orderStageUntil = Time.time + 25f;
+            agent.SetDestination(home);
+            TryPlay(new[] { "walk", "walk forward", "idle" });
+            return true;
+        }
+        bool back = !agent.pathPending && agent.remainingDistance <= Mathf.Max(.35f, agent.stoppingDistance + .1f);
+        if (!back && Time.time < orderStageUntil) { if (IsWalkingIntoViewer()) agent.ResetPath(); return true; }
+        EndOrder();
+        activity = "eat";
+        TryPlay(new[] { "drink", "eat", "idle" });
+        actionUntil = Time.time + RandomRange(5f, 8f);
+        nextDecision = actionUntil;
+        return false;
+    }
+
+    private void NoteOrder(string reason)
+    {
+        if (orderLogged) return;
+        orderLogged = true;
+        Debug.Log("[Cafe queue] " + name + " cannot order: " + reason);
+    }
+
+    private void EndOrder()
+    {
+        orderStage = 0;
+        counterFreeAt = Mathf.Min(counterFreeAt, Time.time + RandomRange(28f, 45f));
+    }
+
+    private System.Collections.IEnumerator ReplyLater(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        Say(BaristaReplies[random.Next(BaristaReplies.Length)], 2.4f);
+    }
+
+    /// <summary>Market sellers call out their goods now and then when the visitor is nearby.</summary>
+    private void CallOut()
+    {
+        nextCall = Time.time + RandomRange(9f, 18f);
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "HistoricalPlace") return;
+        float distance = PlanarDistanceToViewer(transform.position);
+        if (distance > 11f || distance < 1.2f || activity == "talk") return;
+        Say(VendorCalls[random.Next(VendorCalls.Length)], 2.8f);
+        TryPlay(new[] { "wave", "gesture", "talk", "idle" });
+        actionUntil = Time.time + 2.2f;
+    }
+
+    /// <summary>A short line floating over the person, readable but quiet.</summary>
+    private void Say(string line, float seconds)
+    {
+        if (caption == null)
+        {
+            var go = new GameObject("Spoken line");
+            go.transform.SetParent(transform, false);
+            caption = go.AddComponent<TMPro.TextMeshPro>();
+            caption.font = LumenUiStyle.Font;
+            caption.fontSize = 2.2f;
+            caption.alignment = TMPro.TextAlignmentOptions.Center;
+            caption.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            caption.color = new Color(.97f, .97f, .97f, 1f);
+            caption.richText = true;
+            caption.rectTransform.sizeDelta = new Vector2(4f, .5f);
+        }
+        Transform top = head != null ? head : transform;
+        caption.transform.position = top.position + Vector3.up * (head != null ? .42f : 2.1f);
+        caption.text = "<mark=#0E0E10C8 padding=\"18,18,8,8\">" + line + "</mark>";
+        caption.gameObject.SetActive(true);
+        caption.alpha = 0f;
+        captionUntil = Time.time + seconds;
+    }
+
+    private void UpdateCaption()
+    {
+        if (caption == null || !caption.gameObject.activeSelf) return;
+        bool show = Time.time < captionUntil;
+        caption.alpha = Mathf.MoveTowards(caption.alpha, show ? 1f : 0f, Time.deltaTime * 4f);
+        if (!show && caption.alpha <= 0f) { caption.gameObject.SetActive(false); return; }
+        if (head != null) caption.transform.position = Vector3.Lerp(caption.transform.position, head.position + Vector3.up * .42f, Time.deltaTime * 8f);
+        if (viewer == null && Camera.main != null) viewer = Camera.main.transform;
+        if (viewer != null) caption.transform.rotation = Quaternion.LookRotation(caption.transform.position - viewer.position, Vector3.up);
     }
 
     private void TryRegisterOnNavMesh()

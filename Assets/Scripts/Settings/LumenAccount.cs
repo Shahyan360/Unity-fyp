@@ -11,7 +11,7 @@ using UnityEngine.Networking;
 /// </summary>
 public static class LumenAccount
 {
-    [Serializable] public sealed class User { public string id, name, email, created_at; }
+    [Serializable] public sealed class User { public string id, name, email; public double created_at; }
     [Serializable] public sealed class Progress
     {
         public string[] worlds_visited = Array.Empty<string>();

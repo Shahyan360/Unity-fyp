@@ -36,7 +36,7 @@ public class SocialCoachingController:MonoBehaviour
         EndPractice();State="Starting";int ticket=++generation;
         StartCoroutine(Post("/coaching/start",JsonUtility.ToJson(new StartBody{mode=mode}),ticket,result=>
         {
-            practiceSessionId=result.session_id;client.AdoptSessionId(result.session_id);Apply(result);
+            practiceSessionId=result.session_id;client.AdoptSessionId(result.session_id);Apply(result);WorldActivities.Practised();
             GeminiLiveConversation.Instance?.Reconnect();
         }));
     }

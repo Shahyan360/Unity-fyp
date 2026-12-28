@@ -104,6 +104,7 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
         }
         string retained=ClassroomLearningExhibit.ActiveModel;Check(!ClassroomLearningExhibit.ShowModel("Eiffel Tower")&&ClassroomLearningExhibit.ActiveModel==retained,"Unsupported model preserves previous valid exhibit");
         ClassroomLearningExhibit.ShowModel("DNA");ClassroomLearningExhibit.ShowModel("DNA");yield return null;Check(ExplorationNotebook.Summary().Split('\n').Count(x=>x.TrimStart('•',' ')=="DNA")==1,"Repeated model display does not duplicate notebook");
+        Check(WorldActivities.IsComplete("model")&&WorldActivities.IsComplete("models"),"Opening models completes the classroom activities");
         yield return Load("cafe");if(finished)yield break;
         var order=FindAnyObjectByType<CafeOrderExperience>();order.Show();
         GameObject.Find("MenuItem_0/Plus")?.GetComponent<Button>().onClick.Invoke();
@@ -113,12 +114,14 @@ public sealed class LumenFunctionalVerification:MonoBehaviour
         Check(order.OrderState=="No pending order","Cancelled preparation cannot become ready later");
         row.transform.Find("Plus").GetComponent<Button>().onClick.Invoke();GameObject.Find("PlaceOrder").GetComponent<Button>().onClick.Invoke();yield return new WaitForSecondsRealtime(9);
         Check(order.OrderState.StartsWith("Ready"),"Restarted order reaches ready");GameObject.Find("PlaceOrder").GetComponent<Button>().onClick.Invoke();Check(order.OrderState=="No pending order","Order collection completes cleanly");order.Hide();
+        Check(WorldActivities.IsComplete("order")&&WorldActivities.IsComplete("collect"),"Ordering and collecting complete the café activities");
         var coach=FindAnyObjectByType<SocialCoachingController>();coach.StartPractice("conversation");Check(coach.State=="Unavailable"&&!coach.IsActive,"Offline practice explains connection requirement");
         var live=GeminiLiveConversation.Instance;live.enabled=false;LumenPreferences.SetInt("Lumen.Offline",0);
         foreach(string mode in new[]{"conversation","interview","presentation"})
         {
             coach.StartPractice(mode);float until=Time.realtimeSinceStartup+15;while(coach.State=="Starting"&&Time.realtimeSinceStartup<until)yield return null;
             Check(coach.IsActive&&coach.ActiveMode==mode,mode+" starts real backend session");
+            Check(WorldActivities.IsComplete("practice"),mode+" practice completes its activity");
             for(int i=0;i<3&&coach.IsActive;i++)
             {coach.CompleteTurn("I would introduce myself and ask a clear question.",mode+"-"+i);until=Time.realtimeSinceStartup+15;while(coach.IsAdvancing&&Time.realtimeSinceStartup<until)yield return null;Check(coach.Turn==Mathf.Min(i+2,3),mode+" actual backend step after answer "+(i+1)+" / "+coach.State+" / turn "+coach.Turn+" / partner "+(live.Partner!=null?live.Partner.GetDisplayName():"companion"));}
             Check(coach.State=="Completed",mode+" completes three steps");coach.EndPractice();Check(coach.State=="Off",mode+" opt out/reset");

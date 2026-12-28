@@ -199,16 +199,11 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         }
 
         WalkableHomeHub.Ensure();
-        Material homeGalaxy = Resources.Load<Material>("LumenGalaxySky");
-        if (homeGalaxy != null)
-        {
-            var sky=LumenRuntimeResources.Own(new Material(homeGalaxy));sky.SetFloat("_Exposure",.30f);RenderSettings.skybox=sky;
-        }
         Camera homeCamera = Camera.main;
-        if (homeCamera != null)
+        if (LumenSky.Apply("home", homeCamera) == null && homeCamera != null)
         {
-            homeCamera.clearFlags = homeGalaxy != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-            homeCamera.backgroundColor = new Color(0.012f, 0.022f, 0.065f);
+            homeCamera.clearFlags = CameraClearFlags.SolidColor;
+            homeCamera.backgroundColor = new Color(.78f, .84f, .92f);
         }
         EnsureHomeAssistantServices();
         if (FindAnyObjectByType<ObjectRaycaster>() == null) gameObject.AddComponent<ObjectRaycaster>();
@@ -637,6 +632,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
         WorldVisitControls.Install(canvas, sceneName);
         CharacterSelectionControl.Install(canvas,sceneName);
         WorldMapOverlay.Install(canvas, sceneName);
+        WorldActivities.Install(canvas, sceneName);
 
         // Bottom left: what you are looking at, with the exhibit controls stacked above it.
         RectTransform bottomLeft = LumenUiStyle.Group(root, "HudBottomLeft", LumenUiStyle.Corner.BottomLeft, true);
@@ -963,7 +959,7 @@ public sealed class WorldExperienceDirector : MonoBehaviour
                 if (guest == null || !guest.name.StartsWith("CafeGuest_", System.StringComparison.OrdinalIgnoreCase)) continue;
                 if (guest.parent != null && guest.parent.name.StartsWith("CafeGuest_", System.StringComparison.OrdinalIgnoreCase)) continue;
                 string code=guest.name.ToLowerInvariant();
-                string guestLabel=code.Contains("man_01")?"Alex":code.Contains("woman_02")?"Nora":code.Contains("man_03")?"Sam":code.Contains("woman_04")?"Lina":code.Contains("woman_05")?"Zoe":code.Contains("man_06")?"Omar":"Cafe guest";
+                string guestLabel=code.Contains("man_01")?"Alex":code.Contains("woman_02")?"Nora":code.Contains("man_03")?"Sam":code.Contains("woman_04")?"Lina":code.Contains("woman_05")?"Zoe":code.Contains("man_06")?"Bilal":"Cafe guest";
                 string interest=guestLabel=="Alex"?"reading and a quiet coffee":guestLabel=="Nora"?"learning new things":guestLabel=="Sam"?"design and creative projects":guestLabel=="Lina"?"books and writing":guestLabel=="Zoe"?"music": "studying and taking a short break";
                 AddPersonMetadata(guest.gameObject,guestLabel,"A fictional cafe guest interested in "+interest+". Be a natural conversation partner with brief replies. You are not the barista or the visitor helper; do not take orders. Respect a visitor who prefers a quiet or brief exchange.","cafe, person, conversation, guest, social-practice");
             }

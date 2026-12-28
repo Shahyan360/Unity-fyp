@@ -15,6 +15,10 @@ and `Assets/AssetProviderForAll/skyboxes/1080 sky boxes/skybox (2)/cubemap.png.m
 No original geometry or texture pixels in these families were edited in this
 continuation; their existing in-project import/material usage is retained.
 
+Update, 28 December 2026: the "Skyboxes for space free" files were removed
+from the project (`Assets/ThirdParty/Skyboxes`). The home and Rome skies are now
+drawn by the project's own shader (`Assets/Resources/Shaders/LumenSky.shader`).
+
 This recovers source and stated license evidence. It does not recreate the
 original acquisition receipt, establish account/seat entitlement, prove which
 historical terms were accepted, or certify public redistribution. Review the

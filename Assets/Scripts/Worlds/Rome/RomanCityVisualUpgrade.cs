@@ -21,6 +21,7 @@ public sealed class RomanCityVisualUpgrade : MonoBehaviour
         RomanArenaPerformance.Install();
         gameObject.AddComponent<RomanVisitorAccess>();
         RomanAtmosphere.Install(transform);
+        LumenSky.Apply("rome");
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor=new Color(.60f,.67f,.73f);
         RenderSettings.ambientEquatorColor=new Color(.56f,.49f,.39f);
@@ -58,7 +59,7 @@ public sealed class RomanCityVisualUpgrade : MonoBehaviour
             NavMeshObstacle obstacle=stall.AddComponent<NavMeshObstacle>();obstacle.carving=true;
             obstacle.shape=NavMeshObstacleShape.Box;obstacle.center=new Vector3(0f,.49f,-.38f);obstacle.size=new Vector3(3.28f,1f,.96f);
             Vector3 merchantPosition=position+Vector3.forward*1.1f;
-            ScenarioPopulation.Spawn(transform,merchants[merchantIndex++%merchants.Length],merchantPosition,"RomanCitizen","market vendor",false,"ancient_rome");
+            ScenarioPopulation.Spawn(transform,merchants[merchantIndex++%merchants.Length],merchantPosition,"RomanCommoner","market vendor",false,"ancient_rome");
         }
     }
 

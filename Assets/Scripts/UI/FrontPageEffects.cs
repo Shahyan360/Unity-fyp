@@ -152,8 +152,18 @@ public sealed class TypedLine : MonoBehaviour
     {
         label = text;
         if (running != null) StopCoroutine(running);
-        if (!isActiveAndEnabled) return;
+        running = null;
+        // A reveal stopped part-way must never leave the line blank.
+        if (label != null) label.maxVisibleCharacters = 99999;
+        if (!isActiveAndEnabled || label == null) return;
         running = StartCoroutine(Reveal(delay, charactersPerSecond));
+    }
+
+    private void OnDisable()
+    {
+        if (running != null) StopCoroutine(running);
+        running = null;
+        if (label != null) label.maxVisibleCharacters = 99999;
     }
 
     private IEnumerator Reveal(float delay, float speed)

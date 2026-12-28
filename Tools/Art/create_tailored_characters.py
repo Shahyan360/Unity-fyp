@@ -233,6 +233,8 @@ def render(style):
     scene.render.filepath=str(DEST/(style+'-full.png'));bpy.ops.render.render(write_still=True)
     cam.location=(.8,-4,1.83);cam.data.ortho_scale=.76;cam.rotation_euler=(Vector((0,0,1.51))-cam.location).to_track_quat('-Z','Y').to_euler()
     scene.render.filepath=str(DEST/(style+'-portrait.png'));bpy.ops.render.render(write_still=True)
+    cam.location=(-2.3,6,2.5);cam.data.ortho_scale=2.25;cam.rotation_euler=(Vector((0,0,.98))-cam.location).to_track_quat('-Z','Y').to_euler()
+    scene.render.filepath=str(DEST/(style+'-back.png'));bpy.ops.render.render(write_still=True)
 
 def create(character,style):
     global DATA,POINTS,FACES,BVH,BONES,BONE_IDS,BODY,PARTS,COVERAGE,DEST

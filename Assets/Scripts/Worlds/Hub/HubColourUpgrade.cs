@@ -23,16 +23,10 @@ public static class HubColourUpgrade
         var root = new GameObject("Hub colour").transform;
         root.SetParent(world, false);
 
-        // Peach at the horizon, rose through the portals' height, indigo overhead.
-        WorldSurroundings.SkyDome(root, new Vector3(0f, -6f, 40f), 420f,
-            new Color(1f, .76f, .56f), new Color(.88f, .46f, .60f), new Color(.14f, .11f, .34f));
-        SettingSun(root);
+        // A bright, calm painted sky with soft drifting clouds (shader Lumen/Sky).
         Camera view = Camera.main;
-        if (view != null)
-        {
-            view.farClipPlane = Mathf.Max(view.farClipPlane, 480f);
-            view.backgroundColor = new Color(.10f, .09f, .28f);
-        }
+        LumenSky.Apply("home", view);
+        if (view != null) view.farClipPlane = Mathf.Max(view.farClipPlane, 480f);
         WarmLight(world);
         WarmStone(world);
 
@@ -50,7 +44,6 @@ public static class HubColourUpgrade
             float start = Mathf.Abs(frame.position.x) < 4.2f ? 39.7f + 4.1f : 28.5f;
             Runway(root, new Vector3(frame.position.x, .03f, start), new Vector3(frame.position.x, .03f, frame.position.z - 1.4f), portal.accent);
         }
-        Lanterns(root);
     }
 
     // Golden-hour light: a low warm sun and a lilac-and-peach ambient fill.
@@ -165,25 +158,6 @@ public static class HubColourUpgrade
     }
 
     // A low, glowing sun behind the portals gives the sky a focal point.
-    private static void SettingSun(Transform root)
-    {
-        var sun = GameObject.CreatePrimitive(PrimitiveType.Sphere); sun.name = "Setting sun";
-        Object.Destroy(sun.GetComponent<Collider>());
-        sun.transform.SetParent(root, false);
-        sun.transform.position = new Vector3(-48f, 13f, 190f); sun.transform.localScale = Vector3.one * 11f;
-        sun.GetComponent<Renderer>().sharedMaterial = Unlit("Setting sun", new Color(1f, .95f, .82f));
-        sun.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-        var halo = GameObject.CreatePrimitive(PrimitiveType.Sphere); halo.name = "Sun halo";
-        Object.Destroy(halo.GetComponent<Collider>());
-        halo.transform.SetParent(root, false);
-        halo.transform.position = new Vector3(-48f, 13f, 192f); halo.transform.localScale = Vector3.one * 19f;
-        var glow = Unlit("Sun halo", new Color(1f, .82f, .62f, .30f));
-        glow.SetFloat("_Surface", 1f); glow.SetFloat("_Blend", 0f);
-        glow.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); glow.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-        glow.SetFloat("_ZWrite", 0f); glow.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); glow.renderQueue = (int)RenderQueue.Transparent;
-        halo.GetComponent<Renderer>().sharedMaterial = glow;
-        halo.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-    }
 
     // A compass rose of the four world colours around the orrery.
     private static void Rosette(Transform root, Vector3 centre)
@@ -266,29 +240,6 @@ public static class HubColourUpgrade
             }
     }
 
-    // Paper lanterns drifting over the garden, in the four world colours.
-    private static void Lanterns(Transform root)
-    {
-        var random = new System.Random(27);
-        Color[] colours = { new Color(1f, .80f, .55f), new Color(1f, .62f, .52f), new Color(.70f, .82f, 1f), new Color(.86f, .72f, 1f), new Color(.68f, 1f, .82f) };
-        Material[] materials = new Material[colours.Length];
-        for (int i = 0; i < colours.Length; i++) materials[i] = Unlit("Lantern " + i, colours[i]);
-        for (int i = 0; i < 34; i++)
-        {
-            float x = (float)(random.NextDouble() * 36 - 18);
-            if (Mathf.Abs(x) < 2.2f) x += Mathf.Sign(x == 0 ? 1 : x) * 2.5f;
-            float z = 24f + (float)random.NextDouble() * 40f;
-            float y = 3.4f + (float)random.NextDouble() * 4.2f;
-            var lantern = GameObject.CreatePrimitive(PrimitiveType.Sphere); lantern.name = "Floating lantern";
-            Object.Destroy(lantern.GetComponent<Collider>());
-            lantern.transform.SetParent(root, false);
-            lantern.transform.position = new Vector3(x, y, z);
-            lantern.transform.localScale = new Vector3(.22f, .30f, .22f) * (.8f + (float)random.NextDouble() * .5f);
-            lantern.GetComponent<Renderer>().sharedMaterial = materials[i % materials.Length];
-            lantern.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            lantern.AddComponent<LanternDrift>().phase = (float)random.NextDouble() * 6.28f;
-        }
-    }
 
     private static Material Lit(string name, Color color, bool glow)
     {
@@ -306,16 +257,3 @@ public static class HubColourUpgrade
         LumenRuntimeResources.Own(new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = name, color = color });
 }
 
-/// <summary>Gentle bob and sway for a floating lantern.</summary>
-public sealed class LanternDrift : MonoBehaviour
-{
-    public float phase;
-    private Vector3 origin;
-    private void Start() { origin = transform.position; }
-    private void Update()
-    {
-        if (LumenAccessibility.ReducedMotion) return;
-        float t = Time.time * .45f + phase;
-        transform.position = origin + new Vector3(Mathf.Sin(t * .7f) * .18f, Mathf.Sin(t) * .22f, Mathf.Cos(t * .6f) * .14f);
-    }
-}

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7442778911952626480
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 818235545211311295}
+  - component: {fileID: 1290802949605525151}
+  m_Layer: 0
+  m_Name: RomanWorker
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &818235545211311295
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7442778911952626480}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1290802949605525151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7442778911952626480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c19eb483865f0f4458d1418c59e8a7d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TailoredCharacterWardrobe
+  character: Orion
+  maskedBody: {fileID: 4300000, guid: ec4b4a903641385489dfd43e93b349df, type: 2}
+  garments: {fileID: 4300000, guid: cac8ee04d9442f548a19f9929e74af1f, type: 2}
+  garmentSurfaces:
+  - {fileID: 2100000, guid: 991146351efdb8543a1309634b652958, type: 2}
+  - {fileID: 2100000, guid: e0358f299284e2840ab2d18536d64260, type: 2}
+  - {fileID: 2100000, guid: 720d9c9d2b63c9f4aa6e45dd3aacfd1a, type: 2}
+  - {fileID: 2100000, guid: 68cb5565635080c4ea2434185f7a9c23, type: 2}
+  nativeSurfaces:
+  - {fileID: 2100000, guid: 3fd7128121710a74d9df816bfcd2996b, type: 2}
+  - {fileID: 2100000, guid: 3e69deac5dafd4f4a8e771a72de61a15, type: 2}
+  - {fileID: 2100000, guid: 9594f0a5b5d84c14dbf3d439cd2a8086, type: 2}

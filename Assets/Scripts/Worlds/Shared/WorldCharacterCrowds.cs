@@ -5,15 +5,18 @@ using UnityEngine.AI;
 /// <summary>Adds conversational café regulars and a small Roman street crowd at runtime.</summary>
 public static class WorldCharacterCrowds
 {
-    private static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
     private static readonly string[] RomanNames = { "Titus", "Quintus", "Servius", "Gnaeus", "Felix", "Sextus", "Tiberius", "Flavius", "Appius", "Manius", "Vibius", "Spurius", "Numerius", "Postumus" };
-    private static readonly Color[] TunicColors =
+    // Each resident has a trade and a manner, so their answers differ from one another.
+    private static readonly string[] Trades =
     {
-        new Color(0.64f, 0.24f, 0.18f), new Color(0.27f, 0.43f, 0.56f),
-        new Color(0.67f, 0.53f, 0.30f), new Color(0.37f, 0.50f, 0.35f),
-        new Color(0.58f, 0.36f, 0.51f), new Color(0.78f, 0.69f, 0.52f)
+        "a guard on watch near the arena, proud of his polished armour", "a baker who has been up since before dawn",
+        "a stonemason working on a new temple, with dust on his hands", "a wine seller from the Aventine who loves to haggle",
+        "a guard who keeps order in the market crowds", "a freedman who now runs his own small shop",
+        "a retired soldier with stories from the frontier", "a scribe who writes letters for people who cannot",
+        "a guard at the temple steps who speaks little but notices everything", "a potter who makes amphorae for oil and wine",
+        "a dyer whose hands are stained purple and red", "a fishmonger from the docks on the Tiber",
+        "a guard escorting a magistrate's messenger", "a farmer who brought figs and olives in from the countryside"
     };
-
     public static void Ensure(string sceneName)
     {
         if (sceneName == "Cafestore") EnsureCafePeople();
@@ -144,7 +147,8 @@ public static class WorldCharacterCrowds
 
     private static void SpawnImportedVisitor(Transform parent, Vector3 position, int id, string place)
     {
-        string style=id%3==0?"RomanGuard":"RomanCitizen";
+        // Soldiers, and townspeople in plain dyed tunics on both faces; only the guide wears the cloak.
+        string style=id%4==0?"RomanGuard":id%4==2?"RomanWorker":"RomanCommoner";
         string resource = "ScenarioCharacters/"+CharacterWardrobe.Resource(style);
         GameObject prefab = Resources.Load<GameObject>(resource);
         if (prefab == null) return;
@@ -167,7 +171,7 @@ public static class WorldCharacterCrowds
         }
 
         CharacterWardrobe.Apply(visual.transform,style);
-        TintTunic(visual, id);
+        if (style != "RomanGuard") TintTunic(visual, id);
         CapsuleCollider select = visitor.AddComponent<CapsuleCollider>();
         select.center = new Vector3(0f, 0.88f, 0f);
         select.height = 1.8f;
@@ -184,89 +188,18 @@ public static class WorldCharacterCrowds
         metadata.objectId = "rome_visitor_" + id;
         // Real Roman first names (praenomina/cognomina); none repeats a guide's name.
         string personName = RomanNames[id % RomanNames.Length];
-        string role = id % 3 == 0 ? "Roman guard" : place == "market" ? "market shopper" : place == "Colosseum" ? "arena visitor" : "Roman citizen";
+        string role = id % 4 == 0 ? "Roman guard" : place == "market" ? "market shopper" : place == "Colosseum" ? "arena visitor" : "Roman citizen";
         visitor.name = "RomanCitizen_" + id.ToString("00") + "_" + personName;
         metadata.displayName = personName;
         metadata.objectName = metadata.displayName;
         metadata.category = "Person";
-        metadata.descriptionSummary = personName + " is a fictional " + role + " in this interpretive reconstruction of Ancient Rome, near the " + place +
-            ". Ask about daily life, markets and the city; this role-play is not an ancient eyewitness account.";
+        metadata.descriptionSummary = personName + " is a fictional " + role + ", " + Trades[id % Trades.Length] + ", in this interpretive reconstruction of Ancient Rome, near the " + place +
+            ". Speak in the first person, warmly and briefly, about your own day and work, with one concrete everyday detail when it fits. This role-play is not an ancient eyewitness account.";
         metadata.description = metadata.descriptionSummary;
         metadata.contextualTags = "ancient rome, resident, conversation, " + role + ", " + place;
         metadata.isInteractable = true;
         metadata.interactionHint = "Press E to talk with " + personName;
         metadata.scenario = "ancient_rome";
-    }
-
-    private static void SpawnGroup(Transform parent, Vector3 center, int count, float radius, string place, ref int id)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            float angle = i * 2.399f + (place.Length * 0.11f);
-            float distance = radius * Mathf.Sqrt((i + 1f) / (count + 1f));
-            Vector3 candidate = center + new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
-            Vector3 position = NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3f, NavMesh.AllAreas) ? hit.position : GroundPosition(null, candidate);
-            GameObject citizen = CreateCitizen(parent, position, id, place);
-            AmbientNpcRoutine routine = citizen.AddComponent<AmbientNpcRoutine>();
-            routine.Configure("Roman citizen", true, 3.5f, 800 + id);
-            AddCitizenMetadata(citizen, id, place);
-            id++;
-        }
-    }
-
-    private static GameObject CreateCitizen(Transform parent, Vector3 position, int id, string place)
-    {
-        GameObject root = new GameObject("RomanCitizen_" + id.ToString("00"));
-        root.transform.SetParent(parent, true);
-        root.transform.position = position;
-        Vector3 toward = Quaternion.Euler(0f, (id * 61) % 360, 0f) * Vector3.forward;
-        root.transform.rotation = Quaternion.LookRotation(toward);
-
-        Color tunic = TunicColors[id % TunicColors.Length];
-        Material cloth = Mat(tunic);
-        Material skin = Mat(new Color(0.68f + (id % 3) * 0.055f, 0.47f, 0.34f));
-        Material leather = Mat(new Color(0.25f, 0.16f, 0.10f));
-        Material hair = Mat(id % 2 == 0 ? new Color(0.18f, 0.13f, 0.10f) : new Color(0.40f, 0.25f, 0.14f));
-
-        MakeBody(root.transform, "Wool tunic", PrimitiveType.Capsule, new Vector3(0f, 1.03f, 0f), new Vector3(0.45f, 0.53f, 0.35f), cloth);
-        MakeBody(root.transform, "Leather belt", PrimitiveType.Cube, new Vector3(0f, 0.85f, 0.01f), new Vector3(0.50f, 0.09f, 0.37f), leather);
-        MakeBody(root.transform, "Roman citizen head", PrimitiveType.Sphere, new Vector3(0f, 1.67f, 0f), new Vector3(0.36f, 0.39f, 0.35f), skin);
-        MakeBody(root.transform, "Short hair", PrimitiveType.Sphere, new Vector3(0f, 1.82f, -0.015f), new Vector3(0.37f, 0.18f, 0.36f), hair);
-        MakeBody(root.transform, "Left sandal leg", PrimitiveType.Capsule, new Vector3(-0.13f, 0.34f, 0f), new Vector3(0.15f, 0.37f, 0.16f), skin);
-        MakeBody(root.transform, "Right sandal leg", PrimitiveType.Capsule, new Vector3(0.13f, 0.34f, 0f), new Vector3(0.15f, 0.37f, 0.16f), skin);
-
-        MakeArm(root.transform, "Left_Arm", -1, skin, cloth);
-        MakeArm(root.transform, "Right_Arm", 1, skin, cloth);
-        GameObject satchel = MakeBody(root.transform, "Market satchel", PrimitiveType.Cube, new Vector3(-0.36f, 0.79f, -0.08f), new Vector3(0.19f, 0.24f, 0.17f), leather);
-        satchel.transform.localRotation = Quaternion.Euler(0f, 0f, -10f);
-        foreach (Collider collider in root.GetComponentsInChildren<Collider>()) Object.Destroy(collider);
-        CapsuleCollider select = root.AddComponent<CapsuleCollider>();
-        select.center = new Vector3(0f, 0.86f, 0f);
-        select.height = 1.86f;
-        select.radius = 0.38f;
-        select.isTrigger = true;
-        return root;
-    }
-
-    private static void MakeArm(Transform parent, string name, float side, Material skin, Material tunic)
-    {
-        GameObject shoulder = new GameObject(name);
-        shoulder.transform.SetParent(parent, false);
-        shoulder.transform.localPosition = new Vector3(side * 0.29f, 1.32f, 0f);
-        MakeBody(shoulder.transform, "Sleeve", PrimitiveType.Capsule, new Vector3(0f, -0.21f, 0f), new Vector3(0.13f, 0.29f, 0.14f), tunic);
-        MakeBody(shoulder.transform, "Forearm", PrimitiveType.Capsule, new Vector3(0f, -0.54f, 0.015f), new Vector3(0.11f, 0.23f, 0.11f), skin);
-        MakeBody(shoulder.transform, "Hand", PrimitiveType.Sphere, new Vector3(0f, -0.77f, 0.025f), new Vector3(0.14f, 0.14f, 0.12f), skin);
-    }
-
-    private static GameObject MakeBody(Transform parent, string name, PrimitiveType primitive, Vector3 position, Vector3 scale, Material material)
-    {
-        GameObject part = GameObject.CreatePrimitive(primitive);
-        part.name = name;
-        part.transform.SetParent(parent, false);
-        part.transform.localPosition = position;
-        part.transform.localScale = scale;
-        part.GetComponent<Renderer>().sharedMaterial = material;
-        return part;
     }
 
     private static Transform FindMarker(params string[] candidates)
@@ -291,29 +224,5 @@ public static class WorldCharacterCrowds
         if (Physics.Raycast(point + Vector3.up * 14f, Vector3.down, out RaycastHit hit, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             point.y = hit.point.y;
         return point;
-    }
-
-    private static void AddCitizenMetadata(GameObject citizen, int id, string place)
-    {
-        ObjectMetadata data = citizen.AddComponent<ObjectMetadata>();
-        data.objectId = "rome_citizen_" + id;
-        data.displayName = id % 4 == 0 ? "Market storyteller" : id % 4 == 1 ? "Roman neighbor" : id % 4 == 2 ? "Street vendor" : "Arena visitor";
-        data.objectName = data.displayName;
-        data.category = "Person";
-        data.descriptionSummary = "A resident visiting the " + place + " in this Ancient Rome learning world. Say hello, ask what daily life is like, or ask your guide about the nearby buildings.";
-        data.description = data.descriptionSummary;
-        data.contextualTags = "ancient rome, person, daily life, " + place + ", conversation";
-        data.isInteractable = true;
-        data.interactionHint = "Press E to say hello";
-        data.scenario = "ancient_rome";
-    }
-
-    private static Material Mat(Color color)
-    {
-        if (materials.TryGetValue(color, out Material material)) return material;
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        material = LumenRuntimeResources.Own(new Material(shader) { color = color });
-        materials[color] = material;
-        return material;
     }
 }

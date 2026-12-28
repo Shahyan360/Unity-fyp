@@ -37,6 +37,14 @@ public static class LumenCharacterTailoring
         }
     }
 
+    /// <summary>Batch entry: imports each style named in LUMEN_TAILOR_STYLES (comma separated).</summary>
+    public static void BuildFromEnvironment()
+    {
+        string styles=Environment.GetEnvironmentVariable("LUMEN_TAILOR_STYLES")??"";
+        foreach(string style in styles.Split(new[]{','},StringSplitOptions.RemoveEmptyEntries))Build(style.Trim());
+        AssetDatabase.SaveAssets();
+    }
+
     [Serializable] public sealed class Coverage { public int submesh,triangle; }
     [Serializable] public sealed class Vertex
     {
@@ -57,7 +65,7 @@ public static class LumenCharacterTailoring
         Directory.CreateDirectory(folder);Directory.CreateDirectory(resource);
         foreach(string file in Directory.GetFiles(Working+"/"+style,"*.png"))
         {
-            if(file.EndsWith("-full.png")||file.EndsWith("-portrait.png"))continue;
+            if(file.EndsWith("-full.png")||file.EndsWith("-portrait.png")||file.EndsWith("-back.png")||file.EndsWith("review.png"))continue;
             string dest=folder+"/"+Path.GetFileName(file);File.Copy(file,dest,true);
             AssetDatabase.ImportAsset(dest,ImportAssetOptions.ForceSynchronousImport);
             var importer=(TextureImporter)AssetImporter.GetAtPath(dest);

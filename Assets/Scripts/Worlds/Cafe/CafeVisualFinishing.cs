@@ -9,6 +9,8 @@ public sealed class CafeVisualFinishing:MonoBehaviour
     private void Start()
     {
         var ceramic=Material("Cafe sage ceramic",new Color(.20f,.36f,.28f));var leaf=Material("Cafe plant leaves",new Color(.12f,.30f,.10f));var wood=Material("Cafe pastry tray",new Color(.22f,.12f,.055f));var pastry=Material("Cafe baked pastry",new Color(.65f,.39f,.15f));
+        // The neon edge under the front awning sits just above the arrival view and read as a bright bar across the screen.
+        var neonEdge=GameObject.Find("Neon_AwningEdge");if(neonEdge!=null)foreach(var r in neonEdge.GetComponentsInChildren<Renderer>())r.enabled=false;
         int count=0;
         foreach(Renderer renderer in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
         {

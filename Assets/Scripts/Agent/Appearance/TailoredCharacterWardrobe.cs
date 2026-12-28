@@ -11,7 +11,7 @@ public sealed class TailoredCharacterWardrobe : MonoBehaviour
 
     // The museum guide's top hat and the guard's bowl helmet read as out of place on
     // these faces, so those two costumes are worn bare-headed.
-    private static bool BareHeaded(string style)=>style=="MuseumMystic"||style=="RomanGuard";
+    private static bool BareHeaded(string style)=>style=="MuseumMystic"||style=="RomanGuard"||style=="RomanWorker";
     private static readonly System.Collections.Generic.Dictionary<Mesh,Mesh> bareHeaded=new System.Collections.Generic.Dictionary<Mesh,Mesh>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetCache()
@@ -163,9 +163,20 @@ public sealed class TailoredCharacterWardrobe : MonoBehaviour
         var mask=visual.GetComponent<WardrobeBodyMask>();
         if(mask==null)mask=visual.gameObject.AddComponent<WardrobeBodyMask>();
         mask.body=body;mask.original=native.sharedMesh;mask.originalMaterials=definition.nativeSurfaces;mask.style=style;
-        body.sharedMesh=BareHeaded(style)?CroppedHair(definition.maskedBody,body):definition.maskedBody;body.sharedMaterials=BareHeaded(style)?WithoutHairShells(definition.nativeSurfaces):definition.nativeSurfaces;
+        // The professor's alpha hair cards looked torn from behind; his sculpted hair replaces them.
+        bool sculpted=style=="Professor";
+        body.sharedMesh=BareHeaded(style)?CroppedHair(definition.maskedBody,body):definition.maskedBody;body.sharedMaterials=BareHeaded(style)||sculpted?WithoutHairShells(definition.nativeSurfaces):definition.nativeSurfaces;
         var owner=new GameObject("CharacterWardrobe");owner.transform.SetParent(visual,false);
         var lifetime=owner.AddComponent<WardrobeAttachments>();
+        if(sculpted)CharacterHair.Attach(body,"Theo",0,lifetime,false);
+        else if(definition.character=="Marcus")
+        {
+            // Aurelius has a full head of hair. Townspeople sharing his face vary:
+            // some keep the balding look, others get hair in different shades.
+            bool guide=visual.GetComponentInParent<ScenarioCharacterIdentity>()!=null;
+            int seed=guide?0:Mathf.Abs(visual.GetHashCode()*7919)%5;
+            if(guide||seed>0)CharacterHair.Attach(body,"Marcus",guide?0:seed-1,lifetime,true);
+        }
         var fitted=new GameObject(style+" fitted garments");fitted.transform.SetParent(body.transform,false);
         lifetime.parts.Add(fitted);
         var skin=fitted.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=BareHeaded(style)?WithoutHeadwear(definition.garments,body):definition.garments;

@@ -125,41 +125,6 @@ public static class WalkableHomeHub
         foreach(float x in new[]{-6.12f,6.12f})AddBox(parent,"Continuous plaza border",new Vector3(x,.025f,40),new Vector3(.18f,.09f,34),stone,false);
     }
 
-    private static void AddSkyStars(Transform parent)
-    {
-        Material starMaterial = MaterialFor("Lumen stardust", new Color(0.44f, 0.78f, 1f), true);
-        for (int i = 0; i < 96; i++)
-        {
-            float seed = i + 1f;
-            float x = Mathf.Sin(seed * 12.9898f) * 28f;
-            float z = 18f + Mathf.Abs(Mathf.Cos(seed * 7.123f)) * 68f;
-            float y = 7.5f + Mathf.Abs(Mathf.Sin(seed * 3.317f)) * 20f;
-            GameObject star = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            star.name = "Lumen stardust star";
-            star.transform.SetParent(parent, false);
-            star.transform.localPosition = new Vector3(x, y, z);
-            float size = 0.035f + (i % 5) * 0.018f;
-            star.transform.localScale = Vector3.one * size;
-            star.GetComponent<Renderer>().sharedMaterial = starMaterial;
-            Object.Destroy(star.GetComponent<Collider>());
-        }
-
-        Material rose = MaterialFor("Lumen rose nebula", new Color(0.92f, 0.28f, 0.67f), true);
-        Material aqua = MaterialFor("Lumen aqua nebula", new Color(0.18f, 0.73f, 0.96f), true);
-        AddSkyOrb(parent, "Rose nebula beacon", new Vector3(-17f, 15f, 69f), 0.52f, rose);
-        AddSkyOrb(parent, "Aqua nebula beacon", new Vector3(17f, 12f, 60f), 0.38f, aqua);
-    }
-
-    private static void AddSkyOrb(Transform parent, string name, Vector3 position, float size, Material material)
-    {
-        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        orb.name = name;
-        orb.transform.SetParent(parent, false);
-        orb.transform.localPosition = position;
-        orb.transform.localScale = Vector3.one * size;
-        orb.GetComponent<Renderer>().sharedMaterial = material;
-        Object.Destroy(orb.GetComponent<Collider>());
-    }
 
     private static void AddFlowerPatch(Transform parent, Vector3 position, Material stems, Color[] palette)
     {
@@ -247,12 +212,7 @@ public static class WalkableHomeHub
 
     private static void ConfigureGardenCamera(Camera view)
     {
-        // The opening hub uses the bundled nebula cubemap so the atrium feels
-        // like a small world suspended in space instead of a flat clear sky.
-        Material galaxySky = Resources.Load<Material>("LumenGalaxySky");
-        if (galaxySky != null) RenderSettings.skybox = galaxySky;
-        view.clearFlags = CameraClearFlags.Skybox;
-        view.backgroundColor = new Color(0.015f, 0.025f, 0.07f);
+        LumenSky.Apply("home", view);
     }
 
     private static void ConfigureGardenLighting(Transform parent)

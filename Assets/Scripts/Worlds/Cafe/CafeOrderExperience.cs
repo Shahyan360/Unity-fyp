@@ -202,6 +202,7 @@ public sealed class CafeOrderExperience : MonoBehaviour
             orderInProgress = false;
             for (int i = 0; i < quantities.Length; i++) { quantities[i] = 0; itemQuantityLabels[i].text = "0"; }
             RefreshTotal();
+            WorldActivities.Collected();
             if (chat != null) chat.SubmitWorldPrompt("I have collected café order number " + currentOrderNumber + ". Thank the customer and continue the conversation.", FindBarista());
             return;
         }
@@ -209,6 +210,7 @@ public sealed class CafeOrderExperience : MonoBehaviour
 
         currentOrderNumber = Random.Range(104, 999);
         orderInProgress = true;
+        WorldActivities.Ordered();
         FindBarista()?.GetComponent<AmbientNpcRoutine>()?.ReactToOrder();
         string summary = BuildOrderSummary();
         statusLabel.text = "Order #" + currentOrderNumber + " / preparing";

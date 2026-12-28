@@ -305,7 +305,7 @@ public sealed class GeminiLiveConversation:MonoBehaviour
         {
             turnEnded=true;State=VoiceOnly?"Live voice ready / local text":"Assistant ready";
             if(string.IsNullOrWhiteSpace(e.text))return; // Empty tool boundaries are not conversational answers.
-            LastReply=e.text;Replies++;receivingVoiceQuestion=false;turnActive=false;VisitorConversationMemory.Record(speaker,currentQuestion,e.text);FindAnyObjectByType<SocialCoachingController>()?.CompleteTurn(currentQuestion,activeTurnId);
+            LastReply=e.text;Replies++;receivingVoiceQuestion=false;turnActive=false;VisitorConversationMemory.Record(speaker,currentQuestion,e.text);WorldActivities.Spoke(speaker);FindAnyObjectByType<SocialCoachingController>()?.CompleteTurn(currentQuestion,activeTurnId);
             Images.CompleteAnswer(e.text,backend);
             var identity=FindAnyObjectByType<ScenarioCharacterIdentity>();
             var response=new ChatResponse{response=e.text??"",speaker_id=speaker,speaker_name=Partner!=null?Partner.GetDisplayName():identity!=null?identity.DisplayName:speaker,

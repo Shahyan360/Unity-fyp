@@ -162,11 +162,65 @@ Voice options: Gemini speech (free tier, already supported as "hybrid") reads a 
 
 Results after these changes: Round 35, 0 compile errors. Functional suite: 382 checks, 0 failures, 0 overflowing labels. Live characters suite: 0 failures, 82 views, 0 invalid materials. Backend tests: 197 passed. Round 35 live timings: first sound after the question was 0.13 s in the museum and classroom. In Rome it was 3.27 s, because that acknowledgement was not voiced yet. The backend now skips uncached lines and voices each guide's first line before any second ones. Re-measured on Round 35 with that backend (run r35c): first sound after the question 0.16 s in Rome, 0.12 s in the museum and 0.13 s in the classroom (single samples). Without the acknowledgement (run r35b, before the reordering), Rome's first sound was 8.80 s, because a fact-checked answer is voiced only once the whole sentence is written.
 
+## Evening of 28 December: characters, skies, activities and café life
+
+### Characters
+- **Aurelius** (Rome's main guide) had a balding head and a plain tunic. He now has a full head of hair (a hair shell built from his own head texture, `CharacterHair`) and a cream tunic with wine-red stripes front and back (clavi), a gold-edged hem and neckline, a belt with a bronze buckle, and a wine-red wool cloak fastened by a bronze brooch on the left shoulder.
+- **Lucius** (the guard) wears iron armour: chest and back plates with brass edging, layered shoulder plates, iron hoops at the waist, a studded belt and leather straps over a red tunic.
+- **Professor Hassan's** hair looked torn from behind (alpha hair cards). The cards are hidden and his own sculpted hair is drawn as a shell instead.
+- **Maya's** bob looked like a dark beanie with a gap at the nape. The cause was a hair crown whose faces pointed inward, so Unity showed the dark inside of the back. The crown is now fitted to her real head shape, faces outward, has fine combed grooves, and runs down to the nape.
+- **Roman crowd:** guards in the new armour, workers and townspeople in dyed tunics; some townspeople have hair in different shades. Market sellers are townspeople too.
+
+### Speaking, faces and gestures
+- **Mouth:** the voice's frequency bands drive the mouth shapes (open, round, wide), lips close briefly when the voice drops, and the smile is warmer while speaking (`CharacterFacialAnimation`).
+- **Expression:** brows lift on stressed syllables; blinks close fast and open slowly, sometimes twice.
+- **Body language:** the head nods on stressed syllables instead of a fixed sine; head and shoulders drift slightly; the forearms lift and beat in time with the voice, alternating hands; listening guides give small irregular nods (`AgentAnimator`).
+- **Eyes:** the eyes now move on their own. They hold on the visitor with tiny saccades and glance aside for a moment while thinking, with a blink on large shifts.
+
+### Skies
+- New sky shader (`LumenSky.shader`): a gradient sky with a soft sun and drifting clouds. Home has a soft daylight sky; Rome a deeper blue with a visible sun. The old galaxy skybox, the pink sky dome and the floating coloured lanterns are removed (6 MB of third-party skybox files deleted).
+
+### Activities ("Things to do")
+- Each world has a short checklist under the world name that completes itself from what the visitor does (`WorldActivities`). Progress is saved on this PC. The header folds the list away.
+  - Ancient Rome: explore three landmarks, read a sign, talk with a resident, ask your guide, rehearse in Practice.
+  - Café: order, collect the order, chat with the barista, get to know a guest, rehearse in Practice.
+  - Classroom: open a 3D model, explore three, ask your teacher, rehearse a short talk.
+  - Museum: ask about a painting or object, study three works, turn an object around in 3D, ask your guide.
+- A short note appears at the top when a step is done.
+
+### Side characters
+- **Café:** every so often a guest walks up to the counter, orders out loud ("A flat white, please."), the barista works and answers ("Coming right up!"), and the guest goes back to their seat. One guest at a time, and never through the visitor.
+- **Rome:** market sellers call out their goods when the visitor is near ("Fresh figs! Sweet as honey!").
+- Spoken lines float briefly over the person.
+- Each Roman resident now has a trade and a manner (baker, stonemason, wine seller, retired soldier, dyer…), so their replies differ.
+- A café guest was called Omar, like the museum guide. He is now Bilal.
+
+### Fixes
+- **Café arrival:** the bright bar across the top of the view was a neon strip under the front awning, just above the arrival camera. It is turned off.
+- **Front page:** the guide's greeting bubble could stay empty if its typing animation was interrupted. The full line is now always restored.
+- **Accounts:** the player read the account's creation time as text although the service sends a number. It is now read as a number.
+- **Microphone pill:** with the largest text at 1024×768 it covered the exhibit card in the classroom. It now moves beside the card, or above it when there is no room.
+- **Museum:** the activity list did not appear, because the museum's HUD uses the name "Museum", which the scenario lookup did not recognise. Fixed in Round 44.
+- **Activity list:** with the largest text on small screens its header spilled past its box (the functional suite caught this in Round 42). The card now sizes to its text and no longer stretches across the top-left column.
+
+### Checks
+- **Sign up and sign in**, against a separate service with a temporary data folder:
+  - New account: 201.
+  - Same email again: 409, "An account with this email already exists".
+  - Short password: 400.
+  - Profile: 200; a progress event: 200.
+  - Sign out: 200; the old token is then refused (401).
+  - Wrong password: 401.
+  - Sign in with the email in different capitals: 200.
+- **Café queue,** in the game log (Round 42): a guest walked 8.9 m to the counter and ordered within 45 s of arrival.
+- **Functional suite,** Round 43: 387 checks, 0 failures, 0 overflowing labels. This includes the new checks for the classroom and café activities and for Practice. Round 42 had one failure: the activity header overflowed at the largest text.
+- **Builds:** Rounds 39 to 44 compiled with 0 errors.
+- **Backend tests:** 197 passed.
+
 ## Known issues and limits
 
 Seen in testing:
 - **Back to the museum by itself.** Once, after "‹ Worlds" from the museum, the game went back into the museum about 3 s after reaching the courtyard, with no input. It did not happen again on a second try; the cause was not found.
-- **Café arrival.** A bright strip under the café front's awning crosses the top of the arrival view.
 - **Look-alike gladiator.** A gladiator in the arena shares Aurelius' costume, so the two are easy to confuse.
 - **First voice right after start-up.** In the suites a question arrives seconds after the backend starts, while Kokoro is still loading: the first voice took 12.5 s in Round 35. In normal use the front page covers this time; it is untested with a real visitor.
 - The first sound still comes 0.7 to 3.8 s after a complete reply in the game (table above). The GPU is shared with the 3D world; the lower frame rate before the first sound helps but does not remove it. In normal play, sentences are spoken while the reply is still streaming, which this check does not measure.

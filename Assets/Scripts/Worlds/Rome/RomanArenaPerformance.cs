@@ -21,12 +21,12 @@ public sealed class RomanArenaPerformance:MonoBehaviour
         var floor = GameObject.Find("Arena_Sand_Floor")?.GetComponent<Renderer>();
         floorHeight = floor != null ? floor.bounds.max.y + .015f : .83f;
         first = CreateFighter("Cassius", -1.14f, "RomanGuard");
-        second = CreateFighter("Titus", 1.14f, "RomanCitizen");
+        second = CreateFighter("Titus", 1.14f, "RomanWorker");
         firstAnimator=first!=null?first.GetComponentInChildren<Animator>():null;secondAnimator=second!=null?second.GetComponentInChildren<Animator>():null;
         // Three baked seated poses and shared costume palettes; no extra live facial rigs.
         // Different faces in the stands, not one man repeated. Each costume is
         // only fitted to its own body, so pair each body with its own costume.
-        (string face,string style)[] faces={("Marcus","RomanCitizen"),("Orion","RomanGuard"),("Marcus","RomanCitizen"),("Orion","RomanGuard"),("Marcus","RomanCitizen"),("Orion","RomanGuard")};
+        (string face,string style)[] faces={("Marcus","RomanCommoner"),("Orion","RomanWorker"),("Marcus","RomanCommoner"),("Orion","RomanWorker"),("Marcus","RomanCitizen"),("Orion","RomanGuard")};
         var variants = new List<(List<(Mesh mesh, Material[] materials, Matrix4x4 transform)> meshes, Vector3 hips)>();
         Color[] palette={new Color(.90f,.87f,.78f),new Color(.63f,.72f,.68f),new Color(.68f,.56f,.45f),new Color(.72f,.30f,.26f),new Color(.36f,.47f,.66f),new Color(.80f,.66f,.34f)};
         for(int variation=0;variation<faces.Length;variation++)

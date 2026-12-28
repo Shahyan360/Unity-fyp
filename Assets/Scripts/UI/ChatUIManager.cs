@@ -278,6 +278,7 @@ public class ChatUIManager : MonoBehaviour
         replyVoice = FindAnyObjectByType<SpeechOutputController>();
         holdReply = replyVoice != null && LumenPreferences.GetInt("Lumen.MuteVoice",0)==0 && LumenPreferences.GetInt("Lumen.SpeechVolume",90)>0;
         heldSince = -1f; heldStreamText = heldFinalLine = null;
+        WorldActivities.Asked(userMessage, currentObject, pendingResponseSpeaker);
 
         StartCoroutine(aiClient.SendChatMessage(
             userMessage,

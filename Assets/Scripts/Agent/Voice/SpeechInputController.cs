@@ -305,7 +305,58 @@ public sealed class SpeechInputController:MonoBehaviour
         statusText.fontSize=13;statusText.alignment=TextAlignmentOptions.MidlineLeft;statusText.raycastTarget=false;statusText.richText=true;statusText.color=new Color(.92f,.90f,1f,.92f);statusText.text="Press <b>M</b> to talk  ·  hold <b>V</b>";
         LumenUiStyle.StyleButton(button.GetComponent<Button>(),false,null,12f,LumenUiStyle.Chip);
         LumenUiStyle.FitToContent(button.GetComponent<Button>(),14f,7f,0f,8f);
+        group.gameObject.AddComponent<HudOverlapAvoider>();
     }
     private void OnDisable(){if(Instance==this)StopMicrophone();}
     private void OnDestroy(){if(Instance!=this)return;StopMicrophone();if(statusCanvas!=null)Destroy(statusCanvas);Instance=null;}
+}
+
+/// <summary>
+/// Keeps the bottom-centre microphone pill clear of the world HUD's bottom corners. With large text on a
+/// small screen the exhibit card grew underneath it; the pill now slides right of the card, or rises above it.
+/// </summary>
+public sealed class HudOverlapAvoider : MonoBehaviour
+{
+    private RectTransform self;
+    private float next;
+    private Vector2 home;
+    private bool homeKnown;
+    private readonly Vector3[] corners = new Vector3[4];
+
+    private void Update()
+    {
+        if (Time.unscaledTime < next) return;
+        next = Time.unscaledTime + .25f;
+        if (self == null) self = (RectTransform)transform;
+        if (!homeKnown) { home = self.anchoredPosition; homeKnown = true; }
+        var canvas = GetComponentInParent<Canvas>();
+        float scale = canvas != null ? Mathf.Max(.01f, canvas.scaleFactor) : 1f;
+        self.anchoredPosition = home;
+        Rect mine = ScreenRect(self);
+        Rect left = Find("HudBottomLeft"), right = Find("HudBottomRight");
+        const float gap = 12f;
+        if (left.width > 0f && mine.Overlaps(left))
+        {
+            float shift = left.xMax + gap - mine.xMin;
+            Rect moved = new Rect(mine.x + shift, mine.y, mine.width, mine.height);
+            if (right.width <= 0f || !moved.Overlaps(right)) self.anchoredPosition = home + new Vector2(shift / scale, 0f);
+            else self.anchoredPosition = home + new Vector2(0f, (left.yMax + gap - mine.yMin) / scale);
+        }
+        else if (right.width > 0f && mine.Overlaps(right))
+            self.anchoredPosition = home + new Vector2(0f, (right.yMax + gap - mine.yMin) / scale);
+    }
+
+    private Rect Find(string name)
+    {
+        var go = GameObject.Find(name);
+        if (go == null || !go.activeInHierarchy) return new Rect();
+        var rect = go.transform as RectTransform;
+        return rect != null ? ScreenRect(rect) : new Rect();
+    }
+
+    private Rect ScreenRect(RectTransform rect)
+    {
+        rect.GetWorldCorners(corners);
+        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+    }
 }

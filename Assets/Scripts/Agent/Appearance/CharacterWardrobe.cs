@@ -8,7 +8,7 @@ public static class CharacterWardrobe
     private static void Reset(){foreach(var mesh in maskedBodies.Values)if(mesh!=null)Object.Destroy(mesh);maskedBodies.Clear();foreach(var material in sleeveSurfaces.Values)if(material!=null)Object.Destroy(material);sleeveSurfaces.Clear();}
     private static readonly System.Collections.Generic.Dictionary<string,Material> sleeveSurfaces=new System.Collections.Generic.Dictionary<string,Material>();
     public static readonly string[] Styles={"OpeningHero","MuseumMystic","Professor","RomanCitizen","RomanGuard","CafeHost"};
-    public static string Resource(string style)=>style=="OpeningHero"?"Kai":style=="MuseumMystic"||style=="RomanGuard"?"Orion":style=="Professor"?"Theo":style=="CafeHost"?"Maya":"Marcus";
+    public static string Resource(string style)=>style=="OpeningHero"?"Kai":style=="MuseumMystic"||style=="RomanGuard"||style=="RomanWorker"?"Orion":style=="Professor"?"Theo":style=="CafeHost"?"Maya":"Marcus";
     public static string Label(string style)=>style=="CafeHost"?"Maya":style=="OpeningHero"?"Adam":style=="MuseumMystic"?"Omar":style=="Professor"?"Professor Hassan":style=="RomanGuard"?"Lucius":"Aurelius";
     public static string Default(string scene)=>scene=="Cafestore"?"CafeHost":scene=="Museum"?"MuseumMystic":scene=="Classroom"?"Professor":scene=="HistoricalPlace"?"RomanCitizen":"OpeningHero";
 
