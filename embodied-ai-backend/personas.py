@@ -93,6 +93,15 @@ HOST_LINES = {
              "I'm Maya, and this is my café. We can just chat, or practise ordering and small talk, no pressure at all. What would you like?",
              "Let's practise an order. Tell me what you'd like to drink, and I'll take it from there."),
 }
+# Said at once, in the guide's own voice, while the local model writes the answer.
+# Voiced ahead of time, so the guide answers a question without a silent pause.
+THINKING_LINES = {
+    "kai": ("Good question.", "Ooh, let me think.", "Okay, so."),
+    "orion": ("Ah, good question.", "Let me see.", "Now, this one's lovely."),
+    "theo": ("Great question.", "Right, let's see.", "Okay, here's the idea."),
+    "aurelius": ("Ah, good question, friend.", "Let me think.", "Hmm, listen."),
+    "maya": ("Ooh, good question.", "Let me think.", "Okay, so."),
+}
 for _id, _p in IDENTITIES.items():
     HOST_LINES.setdefault(_id, (f"Hi, I'm {_p['name']}. What would you like to talk about?",
         f"I'm {_p['name']}, {_p['role'].lower()}. Ask me anything about this place.",

@@ -98,7 +98,8 @@ def test_grounded_hallucination_never_reaches_captions_or_speech(monkeypatch):
         "scenario": "classroom",
     })
     packets = [json.loads(line) for line in response.data.splitlines()]
-    assert [packet["event"] for packet in packets] == ["delta", "sentence", "done"]
+    # A short acknowledgement is voiced at once, before the checked answer.
+    assert [packet["event"] for packet in packets] == ["ack", "delta", "sentence", "done"]
     assert all(wrong not in json.dumps(packet) for packet in packets)
     result = packets[-1]["result"]
     assert result["response_source"] == "local-reference"
@@ -199,6 +200,28 @@ def test_exhibit_question_in_another_world_omits_unrelated_closing_comment(monke
     assert drained == [True], "Finish the model stream so Ollama releases its inference slot"
 
 
+def test_short_exhibit_answer_reaches_the_voice_before_the_model_finishes(monkeypatch):
+    words = "An atom has a tiny nucleus, and electrons move around it in shells.".split(" ")
+    seen_before_end = []
+    class Upstream:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def raise_for_status(self): pass
+        def iter_lines(self, chunk_size):
+            for index, word in enumerate(words):
+                yield json.dumps({"message": {"content": (" " if index else "") + word}}).encode()
+            seen_before_end.append(True)
+            yield b'{"done":true}'
+    monkeypatch.setattr("app.requests.post", lambda *args, **kwargs: Upstream())
+    response = create_app({"TESTING": True}).test_client().post(
+        "/chat/stream", json={"query": "Stay here and explain what an atom is.", "scenario": "cafe"})
+    packets = [json.loads(line) for line in response.data.splitlines()]
+    sentences = [packet["text"] for packet in packets if packet.get("event") == "sentence"]
+    assert sentences[0] == "An atom has a tiny nucleus,", "Voice the opening clause while the rest is written"
+    assert " ".join(sentences) == " ".join(words)
+    assert packets[-1]["result"]["response"] == " ".join(words)
+
+
 @pytest.mark.parametrize("topic,claim", [
     ("cell_comparison", "Plant cells have cell walls and chloroplasts while lacking the nucleus found in animal cells."),
     ("cell_comparison", "Plant cells differ from animal cells because they possess cell walls, chloroplasts, and large central vacuoles while lacking the latter features."),
@@ -230,3 +253,39 @@ def test_cancelled_client_does_not_abort_the_model_worker(monkeypatch):
     stream.close()
     release.set()
     assert drained.wait(2), "Interrupted clients must leave the model able to serve the next turn"
+
+
+@pytest.mark.parametrize("speaker,query,expected", [
+    ("theo", "Why does the Moon have phases?", True),
+    ("orion", "Tell me about the Rosetta Stone", True),
+    ("kai", "I'm tired today", False),
+    ("kai", "Hi there", False),
+    ("lucius", "Who were the gladiators?", False),
+])
+def test_guides_acknowledge_real_questions_only(speaker, query, expected):
+    from app import thinking_line
+    from personas import THINKING_LINES
+    line = thinking_line(speaker, query)
+    assert bool(line) == expected
+    if line:
+        assert line in THINKING_LINES[speaker]
+    assert thinking_line(speaker, query, coaching="cafe_order") == "", "Role-play practice stays in character"
+
+
+def test_acknowledgements_are_short_and_vary_between_turns():
+    from app import thinking_line
+    from personas import THINKING_LINES
+    assert all(len(line.split()) <= 5 for lines in THINKING_LINES.values() for line in lines)
+    said = [thinking_line("theo", "How do plants make food?", turn=turn) for turn in (0, 2, 4)]
+    assert len(set(said)) == 3
+
+
+def test_acknowledgement_counts_as_instant_only_once_voiced():
+    from neural_voice import KokoroEngine, KOKORO_VOICES, kokoro_speed_for, speakable
+    engine = KokoroEngine(None)
+    engine.engine = object()  # ready, without loading the model
+    line = "Ah, good question, friend."
+    assert not engine.cached_line_for("aurelius", line)
+    engine.cache[(speakable(line), KOKORO_VOICES["aurelius"], round(kokoro_speed_for("aurelius"), 3))] = b"RIFF"
+    assert engine.cached_line_for("aurelius", line)
+    assert not engine.cached_line_for("lucius_unknown", line)

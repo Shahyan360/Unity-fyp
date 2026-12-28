@@ -79,13 +79,14 @@ def test_single_word_is_rephrased_to_explain_or_disambiguate(monkeypatch):
 def test_conversational_word_is_not_rephrased(monkeypatch, word):
     calls = _capture_model(monkeypatch)
     _ask(word, "museum")
-    assert calls[0]["messages"][-1]["content"] == word
+    # The visitor's message carries the notes first, then their own words unchanged.
+    assert calls[0]["messages"][-1]["content"].split("Visitor asks: ")[-1] == word
 
 
 def test_open_request_becomes_an_explicit_fact_request(monkeypatch):
     calls = _capture_model(monkeypatch)
     result = _ask("Tell me something interesting.", "ancient_rome")
-    content = calls[0]["messages"][-1]["content"]
+    content = calls[0]["messages"][-1]["content"].split("Visitor asks: ")[-1]
     assert content.startswith("Share one accurate, interesting fact about ancient Rome in one or two sentences.")
     # Grounded in one of the curated Rome references rather than improvised.
     from app import guide_retriever
@@ -101,3 +102,26 @@ def test_where_should_i_go_first_names_the_real_destinations(monkeypatch):
     assert result["response_source"] == "local-guidance"
     for place in ("Café", "Classroom", "Ancient Rome", "Museum"):
         assert place in result["response"]
+
+
+def test_system_prompt_stays_identical_so_the_model_can_reuse_it(monkeypatch):
+    # Ollama reuses its saved reading of the system message only if it is byte-identical,
+    # so per-question data (notes, world state) must travel in the visitor's message.
+    calls = _capture_model(monkeypatch)
+    _ask("I wonder about Roman bread today", "ancient_rome", speaker_id="aurelius",
+         world_context="nearest named area=Roman market stall; visitor position=(1.0, 0.0, 2.0)")
+    _ask("I wonder about the arena crowds", "ancient_rome", speaker_id="aurelius",
+         world_context="nearest named area=Arena entrance; visitor position=(9.0, 0.0, 7.0)")
+    first, second = (call["messages"][0]["content"] for call in calls[:2])
+    assert first == second
+    assert "Roman market stall" not in first and "Roman market stall" in calls[0]["messages"][-1]["content"]
+
+
+def test_world_state_is_cut_to_what_changes_an_answer():
+    from app import compact_world_state
+    raw = ("Memory policy: this app session only. This speaker's last four exchanges: none Actual scene=Cafestore; "
+           "nearest named area=Quiet table; visitor position=(1.2, 0.0, 3.4); available local walk destinations=A, B, C; "
+           "active learning exhibit=none; optional visual aids=disabled; use verbal explanations; simulated cafe order=1 Karak chai; "
+           "Only completed execution confirms arrival.")
+    compact = compact_world_state(raw)
+    assert compact == "near: Quiet table; café order: 1 Karak chai; pictures are switched off"

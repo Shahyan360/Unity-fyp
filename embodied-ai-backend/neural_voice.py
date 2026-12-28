@@ -1,4 +1,5 @@
 """Configured speech: resident local voice or bounded Gemini TTS requests."""
+import sys
 import json
 import atexit
 import os
@@ -8,6 +9,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
+from contextlib import contextmanager, nullcontext
 from concurrent.futures import ThreadPoolExecutor
 import wave
 import requests
@@ -152,6 +154,27 @@ class KokoroEngine:
         self.cache_limit = 160
         self.live_requests = 0
 
+    @contextmanager
+    def give_way(self):
+        """Pause ahead-of-time voicing while a live answer is written: the local
+        model and this voice share one GPU."""
+        with self.lock:
+            self.live_requests += 1
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.live_requests -= 1
+
+    def has_cached(self, text: str, voice: str, speed: float = 1.0) -> bool:
+        with self.lock:
+            return (speakable(text), voice, round(speed, 3)) in self.cache
+
+    def cached_line_for(self, character: str, text: str) -> bool:
+        """True when this guide's line is voiced already, so playing it costs no synthesis."""
+        voice = KOKORO_VOICES.get(character)
+        return bool(voice) and self.ready and self.has_cached(text, voice, kokoro_speed_for(character))
+
     @property
     def available(self) -> bool:
         return self.model is not None and self.voices is not None
@@ -228,13 +251,8 @@ class KokoroEngine:
                 self.cache.move_to_end(key)
                 return cached
         lang = "en-gb" if voice.startswith(("bf_", "bm_")) else "en-us"
-        if live:
-            self.live_requests += 1
-        try:
+        with (self.give_way() if live else nullcontext()):
             samples, rate = self.worker.submit(self.engine.create, prepared, voice=voice, speed=speed, lang=lang).result(timeout=30)
-        finally:
-            if live:
-                self.live_requests -= 1
         audio = wav_bytes(samples, rate)
         with self.lock:
             self.cache[key] = audio
@@ -374,10 +392,12 @@ def register_neural_voice(app):
 
     def prewarm_fixed_replies():
         try:
-            from personas import HOST_LINES
+            from personas import HOST_LINES, THINKING_LINES
         except Exception:
             return
-        lines = []
+        # The short acknowledgements first: one can be needed at the first question.
+        lines = [(text, KOKORO_VOICES[character], kokoro_speed_for(character))
+                 for character, texts in THINKING_LINES.items() if character in KOKORO_VOICES for text in texts]
         for character, texts in HOST_LINES.items():
             if character in KOKORO_VOICES:
                 lines += [(text, KOKORO_VOICES[character], kokoro_speed_for(character)) for text in texts]
@@ -438,7 +458,10 @@ def register_neural_voice(app):
                 person = str(payload.get("object_name", ""))[:100]
                 character = speaker_id if speaker_id in KOKORO_VOICES else \
                     "" if person.strip() else VCTK_TO_CHARACTER.get(str(payload.get("speaker", "")), "")
+                synth_started = time.perf_counter()
                 audio = kokoro.synthesize(text, voice, kokoro_speed_for(character, person))
+                print(f"[timing] kokoro words={len(text.split())} synth_ms={round((time.perf_counter() - synth_started) * 1000)}",
+                      file=sys.stderr, flush=True)
                 return Response(audio, mimetype="audio/wav",
                                 headers={"X-Lumen-Speech-Engine": "kokoro", "X-Lumen-Voice": voice})
             except Exception as exc:  # fall through to Piper below
